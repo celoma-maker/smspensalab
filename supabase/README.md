@@ -1,0 +1,21 @@
+# Plataforma de treinamentos dos padrões
+
+- `padroes/`: site publicado em `/smspensalab/padroes/`. Não tem etapa de build.
+- `supabase/migrations/`: tabelas (schema `treino`, fechado para a API) e funções `tp_*`, o único caminho até os dados.
+- `supabase/gerar-carga.js`: transforma os arquivos de conteúdo em SQL.
+
+**Este repositório é público.** Conteúdo dos padrões, questões, gabarito, nomes da equipe e o SQL gerado ficam fora dele, na pasta do projeto (`plataforma-treinamentos/conteudo`).
+
+## Colocar no ar
+
+1. Aplicar as migrações no projeto Supabase.
+2. Gerar a carga com `node supabase/gerar-carga.js <pasta-do-conteudo> > carga.sql` e executar no banco.
+3. Autorizar cada gestor, que precisa existir em Authentication: `insert into treino.gestores (user_id, nome, qualificacao, responsavel_sms) select id, 'Nome', 'Cargo e registro', false from auth.users where email = '...';`
+4. No painel, em "Equipe e acesso", definir o código de acesso.
+5. Publicar o site (merge na `main`).
+
+## Acrescentar ou atualizar um padrão
+
+Crie um JSON na pasta do conteúdo, com `codigo`, `titulo`, `versao`, `ead`, `nota_minima`, `minutos`, `publicado`, `aviso`, `conteudo_programatico`, `modulos` e pelo menos 10 `questoes` (`correta` começa em 0). Gere e execute a carga de novo. Para uma nova versão do padrão, mude `versao`: as provas já feitas guardam uma cópia das questões respondidas.
+
+`ead: true` só para os padrões que a LPA aceita a distância. Nos demais, a presença exige o código de uma turma aberta pelo instrutor no painel.
