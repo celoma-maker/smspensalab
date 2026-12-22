@@ -51,13 +51,13 @@ function abaSituacao(o) {
   o.innerHTML = `<h2>${faltam ? `${faltam} de ${linhas.length} pessoas ainda têm treinamento pendente` : 'Todos concluíram os treinamentos disponíveis'}</h2>
     <div class="rolagem"><table class="matriz"><thead><tr><th>Nome</th>${cols.map((c) => `<th>${esc(c.codigo)}<br>${esc(c.titulo)}</th>`).join('')}</tr></thead><tbody>
     ${linhas.map((l) => `<tr><td><b>${esc(l.nome)}</b><br><span class="suave">${esc(l.funcao)}${l.cadastrada ? '' : ', sem cadastro'}${l.prevista ? '' : ', fora da lista da equipe'}</span></td>
-      ${cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return `<td>${r ? `${selo(r)}<br><span class="suave">${dia(r.prova_fim || r.presenca_em)}${abaixoDaCarga(r) ? `<br>${tempoFeito(r)} de treinamento` : ''}</span>` : '<span class="selo">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
+      ${cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return `<td>${r ? `${selo(r)}<br><span class="suave">${dia(r.prova_fim || r.presenca_em)}${abaixoDaCarga(r) ? `<br>${tempoFeito(r)} entre presença e prova` : ''}</span>` : '<span class="selo">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><div class="acoes" style="margin-top:20px"><button class="leve" id="csv">Baixar planilha (CSV)</button></div>
     ${painel.participacoes.some((p) => p.situacao === 'APROVADO' && abaixoDaCarga(p)) ? '<p class="nota">Há aprovados com menos tempo do que a carga prevista. O Anexo de SMS pede no mínimo 1 hora por padrão, e a Petrobras pode recusar essas evidências.</p>' : ''}
     <p class="suave" style="margin-top:12px">Se o nome cadastrado for diferente do nome da lista, a pessoa aparece duas vezes. Corrija a lista em "Equipe e acesso".</p>`;
   $('#csv').onclick = () => {
     const cel = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
-    const corpo = [['Nome', 'Função', 'Padrão', 'Título', 'Versão', 'Modalidade', 'Situação', 'Nota', 'Tempo (min)', 'Presença', 'Fim da prova', 'Certificado'],
+    const corpo = [['Nome', 'Função', 'Padrão', 'Título', 'Versão', 'Modalidade', 'Situação', 'Nota', 'Minutos entre presença e prova', 'Presença', 'Fim da prova', 'Certificado'],
       ...linhas.flatMap((l) => cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return [l.nome, l.funcao, c.codigo, c.titulo, r?.versao, r?.modalidade, r ? SITUACAO[r.situacao] : 'Falta', num(r?.nota), r?.prova_inicio ? minutosFeitos(r) : '', diaHora(r?.presenca_em), diaHora(r?.prova_fim), r?.certificado]; }))];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`\ufeff${corpo.map((l) => l.map(cel).join(';')).join('\r\n')}`], { type: 'text/csv' }));

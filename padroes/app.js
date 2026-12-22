@@ -2,8 +2,6 @@ const CHAVE = 'padroes_chave';
 const $ = (s, onde = document) => onde.querySelector(s);
 const tela = $('#tela');
 let dados = null;     // resposta de tp_inicio
-let relogio = null;   // temporizadores da tela aberta
-let pulso = null;
 
 const negrito = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 const token = () => guarda.ler(CHAVE);
@@ -184,41 +182,11 @@ function prepararQuadro(c) {
 }
 
 function blocoAndamento(s, d, p) {
-  const ead = p.modalidade === 'EAD';
-  let seg = p.tempo_seg;
-  s.innerHTML = `<div class="caixa"><div class="duplo"><div>
-      <h2>Tempo de treinamento</h2><p class="relogio" id="relogio"></p><div class="barra"><i id="andou"></i></div>
-      <p class="suave">Carga prevista: ${carga(p.minutos)}. O tempo é só informativo e não trava a prova.</p></div>
-      <div><p>Presença registrada em ${diaHora(p.presenca_em)}.${p.turma ? ` Turma em ${esc(p.turma.local)}, com ${esc(p.turma.instrutor)}.` : ''}</p>
-      <p>O tempo real fica registrado na evidência.${ead ? ' Ele conta enquanto esta página estiver aberta na tela.' : ''}</p>
-      <div class="acoes"><button id="fazer-prova">${p.prova_inicio ? 'Continuar a prova' : 'Começar a prova'}</button><a class="botao leve" href="#inicio">Outros treinamentos</a></div></div></div></div>`;
-  const mostra = () => {
-    $('#relogio').textContent = `${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
-    $('#andou').style.width = `${p.minutos ? Math.min(100, seg / (p.minutos * 60) * 100) : 100}%`;
-  };
-  mostra();
-  if (!p.prova_inicio) {
-    const conta = () => !ead || document.visibilityState === 'visible';
-    const sincronizar = async (retomando) => {
-      try {
-        const n = await API.rpc('tp_pulso', { p_token: token(), p_id: p.id, p_retomando: retomando });
-        seg = n.tempo_seg;
-        if ($('#relogio')) mostra();
-      } catch { /* tenta de novo no próximo pulso */ }
-    };
-    relogio = setInterval(() => { if (conta()) { seg++; mostra(); } }, 1000);
-    pulso = setInterval(() => { if (conta()) sincronizar(false); }, 30000);
-    sincronizar(true);
-    if (ead) aoVoltar = () => sincronizar(document.visibilityState === 'visible');
-  }
-  $('#fazer-prova').onclick = (ev) => {
-    if (p.prova_inicio || seg >= p.minutos * 60) return executar(ev.target, () => telaProva(d, p));
-    return confirmar('Começar a prova agora?', `Você tem ${tempoFeito({ tempo_seg: seg })} de treinamento e a carga prevista é de ${carga(p.minutos)}. O tempo real fica na evidência e para de contar quando a prova começa.`,
-      'Começar a prova', () => telaProva(d, p));
-  };
+  s.innerHTML = `<div class="caixa"><h2>${p.prova_inicio ? 'Prova em andamento' : 'Presença registrada'}</h2>
+    <p>${diaHora(p.presenca_em)}.${p.turma ? ` Turma em ${esc(p.turma.local)}, com ${esc(p.turma.instrutor)}.` : ''} Estude os módulos abaixo e depois faça a prova.</p>
+    <div class="acoes"><button id="fazer-prova">${p.prova_inicio ? 'Continuar a prova' : 'Começar a prova'}</button><a class="botao leve" href="#inicio">Outros treinamentos</a></div></div>`;
+  $('#fazer-prova').onclick = (ev) => executar(ev.target, () => telaProva(d, p));
 }
-let aoVoltar = null;
-document.addEventListener('visibilitychange', () => aoVoltar?.());
 
 function blocoAprovado(s, p) {
   s.innerHTML = `<div class="caixa"><h2>Treinamento concluído</h2><p>Você acertou ${p.acertos} de ${p.total} (${num(p.nota)}%) em ${diaHora(p.prova_fim)}.</p>
@@ -251,7 +219,6 @@ function blocoModulos(onde, d, modulos) {
 
 async function telaProva(d, p) {
   const questoes = await API.rpc('tp_iniciar_prova', { p_token: token(), p_id: p.id });
-  pararRelogios();
   const chave = `padroes_rascunho_${p.id}`;
   let rascunho;
   try { rascunho = JSON.parse(guarda.ler(chave) || '{}'); } catch { rascunho = {}; }
@@ -304,10 +271,7 @@ function telaValidar() {
 
 // ------------------------------------------------------------ navegação
 
-function pararRelogios() { clearInterval(relogio); clearInterval(pulso); aoVoltar = null; }
-
 async function rota() {
-  pararRelogios();
   const h = decodeURIComponent(location.hash.slice(1)) || 'inicio';
   const secao = ['validar', 'painel'].includes(h) ? h : 'inicio';
   document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === secao ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));

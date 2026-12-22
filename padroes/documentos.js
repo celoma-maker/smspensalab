@@ -6,8 +6,8 @@ const hora = (v) => (v ? new Date(v).toLocaleTimeString('pt-BR', { ...FUSO, hour
 const diaHora = (v) => (v ? `${dia(v)} às ${hora(v)}` : '');
 const num = (v) => (v == null ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
 const carga = (min) => (min % 60 ? `${min} minutos` : `${min / 60} hora${min > 60 ? 's' : ''}`);
-// Tempo registrado de fato, para a evidência e o painel. O certificado traz só a
-// carga horária do curso.
+// Tempo entre a presença e a prova, só para o painel. A evidência traz os horários
+// reais e o certificado traz a carga horária do curso.
 const minutosFeitos = (p) => Math.floor((p.tempo_seg || 0) / 60);
 const cumpriuCarga = (p) => minutosFeitos(p) >= p.minutos;
 const tempoFeito = (p) => { const m = minutosFeitos(p); return m < 1 ? 'menos de 1 minuto' : `${m} minuto${m === 1 ? '' : 's'}`; };
@@ -51,9 +51,9 @@ function folhaPresenca(t, ps) {
       <tr><td><b>Conteúdo</b></td><td colspan="3">${esc(a.conteudo_programatico)}</td></tr>
     </tbody></table>
     <h2>Participantes</h2>
-    <table><thead><tr><th>Nº</th><th>Nome</th><th>Função e empresa</th><th>Presença</th><th>Assinatura</th><th>Tempo</th><th>Nota</th><th>Resultado</th></tr></thead><tbody>
+    <table><thead><tr><th>Nº</th><th>Nome</th><th>Função e empresa</th><th>Presença</th><th>Assinatura</th><th>Nota</th><th>Resultado</th></tr></thead><tbody>
       ${ps.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.nome)}</td><td>${esc(p.funcao)}<br>${esc(p.empresa)}</td><td>${dia(p.presenca_em)}<br>${hora(p.presenca_em)}</td>
-        <td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td><td>${p.tempo_seg == null ? '' : tempoFeito(p)}</td><td>${p.nota == null ? '' : `${num(p.nota)}%`}</td>
+        <td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td><td>${p.nota == null ? '' : `${num(p.nota)}%`}</td>
         <td>${SITUACAO[p.situacao]}${p.situacao === 'ANULADO' ? `: ${esc(p.anulado_motivo)}` : ''}</td></tr>`).join('')}
     </tbody></table>
     <p class="rodape">Presença e assinatura registradas pelo próprio participante, no aparelho usado no treinamento, com data e hora do servidor.</p>
@@ -76,7 +76,6 @@ function folhaProva(p) {
       <tr><td><b>Presença</b></td><td>${diaHora(p.presenca_em)}</td><td><b>Prova</b></td><td>${p.prova_fim ? `${diaHora(p.prova_inicio)} até ${hora(p.prova_fim)}` : ''}</td></tr>
       <tr><td><b>Resultado</b></td><td>${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${p.acertos} de ${p.total} (${num(p.nota)}%). Mínimo: ${p.nota_minima}%`}${p.situacao === 'ANULADO' ? `. Motivo: ${esc(p.anulado_motivo)}` : ''}</td>
         <td><b>Assinatura</b></td><td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td></tr>
-      <tr><td><b>Tempo registrado</b></td><td colspan="3">${p.tempo_seg == null ? 'Prova não iniciada' : `${tempoFeito(p)}, até o começo da prova. Carga prevista: ${carga(p.minutos)}`}</td></tr>
       ${p.certificado ? `<tr><td><b>Certificado</b></td><td colspan="3">${esc(codigoCert(p.certificado.certificado))}</td></tr>` : ''}
     </tbody></table>
     <h2>Respostas</h2>${provas}

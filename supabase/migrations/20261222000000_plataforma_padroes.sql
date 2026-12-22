@@ -94,9 +94,6 @@ create table treino.participacoes (
   nota_minima int not null,
   assinatura text not null,
   presenca_em timestamptz not null default now(),
-  segundos_estudo int not null default 0,
-  tempo_seg int,                               -- fixado quando a prova começa
-  ultimo_pulso timestamptz not null default now(),
   prova_inicio timestamptz,
   prova_fim timestamptz,
   respostas jsonb,                             -- cópia da prova como foi feita
@@ -188,17 +185,15 @@ begin
   return u;
 end $$;
 
--- Tempo real de treinamento, em segundos. É informativo: não trava a prova, mas
--- vai para a evidência e o painel. No presencial, conta da presença até o
--- começo da prova, descontando o período em que a pessoa ainda estava em outro
--- treinamento, para a mesma hora não valer duas vezes.
+-- Segundos entre a presença e o começo da prova, só para o painel do SMS. Desconta
+-- o período em que a pessoa ainda estava em outro treinamento, para a mesma hora
+-- não valer duas vezes. Nulo enquanto a prova não começa.
 create function treino.segundos_treino(p treino.participacoes) returns int
 language sql stable set search_path = ''
 as $$
-  select coalesce(p.tempo_seg, case when p.modalidade = 'EAD' then p.segundos_estudo else
-    greatest(0, floor(extract(epoch from now() - greatest(p.presenca_em, (
-      select max(o.prova_fim) from treino.participacoes o
-       where o.colaborador_id = p.colaborador_id and o.id <> p.id)))))::int end)
+  select greatest(0, floor(extract(epoch from p.prova_inicio - greatest(p.presenca_em, (
+    select max(o.prova_fim) from treino.participacoes o
+     where o.colaborador_id = p.colaborador_id and o.id <> p.id and o.prova_fim <= p.prova_inicio)))))::int
 $$;
 
 create function treino.participacao_json(p treino.participacoes) returns jsonb
@@ -208,7 +203,7 @@ as $$
     'id', p.id, 'codigo', p.codigo, 'versao', p.versao, 'modalidade', p.modalidade,
     'presenca_em', p.presenca_em, 'situacao', p.situacao, 'prova_inicio', p.prova_inicio,
     'prova_fim', p.prova_fim, 'acertos', p.acertos, 'total', p.total, 'nota', p.nota,
-    'nota_minima', p.nota_minima, 'minutos', p.minutos, 'tempo_seg', treino.segundos_treino(p),
+    'nota_minima', p.nota_minima, 'minutos', p.minutos,
     'turma', (select jsonb_build_object('local', t.local, 'instrutor', t.instrutor)
               from treino.turmas t where t.id = p.turma_id),
     'certificado', (select c.codigo from treino.certificados c
@@ -312,23 +307,6 @@ begin
   return treino.participacao_json(p);
 end $$;
 
--- O site chama a cada 30 s com a tela do treinamento aberta. Cada chamada soma
--- no máximo 40 s, medidos pelo relógio do servidor.
-create function public.tp_pulso(p_token text, p_id uuid, p_retomando boolean default false) returns jsonb
-language plpgsql security definer set search_path = ''
-as $$
-declare p treino.participacoes := treino.minha_participacao(p_token, p_id);
-begin
-  if p.situacao = 'EM_CURSO' and p.prova_inicio is null then
-    update treino.participacoes
-       set segundos_estudo = segundos_estudo + case when p_retomando then 0
-             else least(40, floor(extract(epoch from now() - ultimo_pulso))::int) end,
-           ultimo_pulso = now()
-     where id = p.id returning * into p;
-  end if;
-  return treino.participacao_json(p);
-end $$;
-
 create function public.tp_iniciar_prova(p_token text, p_id uuid) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -339,7 +317,7 @@ begin
     raise exception 'A prova desta versão do padrão não está cadastrada.';
   end if;
   if p.prova_inicio is null then
-    update treino.participacoes set prova_inicio = now(), tempo_seg = treino.segundos_treino(p) where id = p.id;
+    update treino.participacoes set prova_inicio = now() where id = p.id;
   end if;
   return (select jsonb_agg(jsonb_build_object('ordem', q.ordem, 'enunciado', q.enunciado,
                                               'alternativas', q.alternativas) order by q.ordem)
@@ -440,7 +418,7 @@ begin
     'turmas', (select coalesce(jsonb_agg(to_jsonb(t) - 'aberta_por'
                  || jsonb_build_object('presentes', (select count(*) from treino.participacoes p where p.turma_id = t.id and p.situacao <> 'ANULADO'))
                  order by t.aberta_em desc), '[]') from treino.turmas t),
-    'participacoes', (select coalesce(jsonb_agg(treino.participacao_json(p) || jsonb_build_object('nome', p.nome,
+    'participacoes', (select coalesce(jsonb_agg(treino.participacao_json(p) || jsonb_build_object('tempo_seg', treino.segundos_treino(p), 'nome', p.nome,
                         'funcao', p.funcao, 'turma_id', p.turma_id, 'anulado_motivo', p.anulado_motivo)
                         order by p.presenca_em desc), '[]') from treino.participacoes p));
 end $$;
@@ -482,7 +460,7 @@ begin
     'turma', (select to_jsonb(t) - 'aberta_por' - 'senha' from treino.turmas t
                where t.id = coalesce(p_turma, (select turma_id from treino.participacoes where id = p_participacao))),
     'participantes', (select coalesce(jsonb_agg(
-         (to_jsonb(p) - 'colaborador_id' - 'anulado_por' - 'ultimo_pulso')
+         (to_jsonb(p) - 'colaborador_id' - 'anulado_por')
          || jsonb_build_object('titulo', d.titulo, 'conteudo_programatico', d.conteudo_programatico,
               'certificado', case when p.situacao = 'APROVADO' then treino.certificado_json(p) end)
          order by p.nome, p.presenca_em), '[]')
@@ -543,7 +521,6 @@ grant execute on function
   public.tp_inicio(text),
   public.tp_conteudo(text, text),
   public.tp_registrar_presenca(text, text, text, text),
-  public.tp_pulso(text, uuid, boolean),
   public.tp_iniciar_prova(text, uuid),
   public.tp_enviar_prova(text, uuid, jsonb),
   public.tp_certificado(text, uuid),
