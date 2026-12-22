@@ -87,6 +87,7 @@ function telaLista() {
       <p class="suave">${esc(p.codigo)}, versão ${esc(p.versao)}. ${p.ead ? 'Aceito a distância' : 'Presencial'}. ${carga(p.minutos)}, mais prova de ${p.questoes} questões.</p></div>
       <div class="acoes">${selo(ultima(p.codigo))}<a class="botao" href="#t-${esc(p.codigo)}">Abrir</a></div></li>`).join('')}</ul>
     ${outros.length ? `<h2>Em preparação</h2><ul class="lista breve">${outros.map((p) => `<li><span>${esc(p.titulo)}</span><span class="suave">${esc(p.codigo)}</span></li>`).join('')}</ul>` : ''}
+    <p><a href="#boas-vindas">Rever as boas-vindas</a></p>
   </div>`;
   $('#trocar').onclick = () => confirmar('Trocar de pessoa neste aparelho?',
     'Os registros já feitos continuam guardados, mas este aparelho deixa de mostrar os certificados. Baixe os certificados antes de sair.',
@@ -281,10 +282,11 @@ async function rota() {
     if (h === 'validar') return telaValidar();
     if (h === 'painel') return await telaPainel();
     await carregar();
-    if (!dados) return telaCadastro();
+    if (!dados) { telaCadastro(); return talvezBoasVindas(h); }
     if (h.startsWith('t-')) return await telaTreinamento(h.slice(2));
     if (h.startsWith('c-')) return await telaCertificado(h.slice(2));
-    return telaLista();
+    telaLista();
+    talvezBoasVindas(h);
   } catch (e) {
     tela.innerHTML = `<div class="largura secao"><h1>Não foi possível abrir</h1><p>${esc(e.message)}</p><button id="denovo">Tentar de novo</button></div>`;
     $('#denovo').onclick = rota;
