@@ -1,7 +1,6 @@
 // Boas-vindas em tela cheia: a plataforma acende, amanhece e o helicóptero pousa.
 // Depois, cinco pontos mostram frases de segurança.
 // Só apresentação. Nada daqui é gravado no banco nem conta como treinamento.
-let boasVindasVistas = false; // só na memória: volta a abrir quando a página é aberta ou atualizada
 const PONTOS = [
   { id: 'heli', x: 158, y: 136, t: 'Heliponto', f: 'Embarque só com os treinamentos em dia. É assim que todos voltam para casa bem.' },
   { id: 'casa', x: 166, y: 212, t: 'Planejamento', f: 'Nenhum trabalho começa sem planejamento e autorização. Na dúvida, pare e pergunte.' },
@@ -110,7 +109,6 @@ function enquadrar(svg) {
 function abrirBoasVindas() {
   const d = $('#boasvindas');
   if (d.open) return;
-  boasVindasVistas = true;
   d.className = '';
   d.innerHTML = `<div class="bv-cena">${cenaPlataforma()}</div>
     <div class="bv-texto">
@@ -179,7 +177,5 @@ function abrirBoasVindas() {
   d.showModal();
 }
 
-// Abre sozinho a cada abertura da página; o endereço #boas-vindas abre sempre.
-function talvezBoasVindas(h) {
-  if (h === 'boas-vindas' || (h === 'inicio' && !boasVindasVistas)) abrirBoasVindas();
-}
+// Abre sempre que a página é aberta ou atualizada, em qualquer tela, sem esperar o servidor.
+document.addEventListener('DOMContentLoaded', abrirBoasVindas);
