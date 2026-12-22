@@ -71,14 +71,14 @@ const ultima = (codigo) => dados.participacoes.find((p) => p.codigo === codigo &
 function selo(p) {
   if (!p) return '<span class="selo">Não iniciado</span>';
   const classe = { APROVADO: 'ok', REPROVADO: 'falha', EM_CURSO: 'andando' }[p.situacao] || '';
-  return `<span class="selo ${classe}">${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${num(p.nota)}%`}</span>`;
+  return `<span class="selo ${classe}">${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${num(p.nota)}%`}${p.situacao === 'APROVADO' && !p.certificado ? ', falta confirmar 1 hora' : ''}</span>`;
 }
 
 function telaLista() {
   const c = dados.colaborador;
   const prontos = dados.padroes.filter((p) => p.publicado);
   const outros = dados.padroes.filter((p) => !p.publicado);
-  const feitos = prontos.filter((p) => dados.participacoes.some((x) => x.codigo === p.codigo && x.situacao === 'APROVADO')).length;
+  const feitos = prontos.filter((p) => dados.participacoes.some((x) => x.codigo === p.codigo && x.certificado && x.situacao === 'APROVADO')).length;
   tela.innerHTML = `<div class="largura secao">
     <h1>Seus treinamentos</h1>
     <p>${esc(c.nome)}, ${esc(c.funcao)}, ${esc(c.empresa)}. ${c.contrato ? `Contrato ${esc(c.contrato)}. ` : ''}<button class="leve pequeno" id="trocar">Não é você?</button></p>
@@ -187,9 +187,9 @@ function blocoAndamento(s, d, p) {
   $('#fazer-prova').onclick = (ev) => executar(ev.target, () => telaProva(d, p));
 }
 
-const ESPERA = 'O certificado sai quando o instrutor confirmar que você completou 1 hora, somando o estudo aqui e a conversa sobre o padrão.';
+const ESPERA = 'Falta a confirmação do instrutor no painel. O certificado sai depois que a sua 1 hora for confirmada, somando o estudo aqui e a conversa sobre o padrão. Depois, volte a esta página para baixar.';
 function blocoAprovado(s, p) {
-  s.innerHTML = `<div class="caixa"><h2>Treinamento concluído</h2><p>Você acertou ${p.acertos} de ${p.total} (${num(p.nota)}%) em ${diaHora(p.prova_fim)}.</p>
+  s.innerHTML = `<div class="caixa"><h2>${p.certificado ? 'Treinamento concluído' : 'Prova aprovada, certificado pendente'}</h2><p>Você acertou ${p.acertos} de ${p.total} (${num(p.nota)}%) em ${diaHora(p.prova_fim)}.</p>
     ${p.certificado ? `<a class="botao" href="#c-${esc(p.id)}">Ver certificado</a>` : `<p>${ESPERA}</p>`}</div>`;
 }
 
