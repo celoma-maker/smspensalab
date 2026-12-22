@@ -9,10 +9,10 @@ async function telaPainel() {
   painel = await API.rpcGestor('tp_painel');
   painel.instrutor = await API.rpcGestor('tp_instrutor');
   const pend = painel.participacoes.filter(semCarga).length;
-  const abas = { situacao: 'Quem fez e quem falta', carga: `Confirmar 1 hora${pend ? ` (${pend})` : ''}`, registros: 'Evidências', ajustes: 'Equipe e acesso' };
+  const abas = { situacao: 'Quem fez e quem falta', carga: `Confirmar 1 hora${pend ? ` (${pend})` : ''}`, registros: 'Evidências', ajustes: 'Equipe' };
   tela.innerHTML = `<div class="largura secao"><h1>Painel do SMS</h1>
     <div class="abas" role="tablist">${Object.entries(abas).map(([k, v]) => `<button role="tab" data-aba="${k}" aria-selected="${k === aba}">${v}</button>`).join('')}</div>
-    ${painel.codigo_acesso_definido ? '' : '<p class="nota">Defina o código de acesso em "Equipe e acesso" para liberar os cadastros.</p>'}<div id="aba"></div></div>`;
+    <div id="aba"></div></div>`;
   tela.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; rota(); }; });
   ({ situacao: abaSituacao, carga: abaCarga, registros: abaRegistros, ajustes: abaAjustes })[aba]($('#aba'));
 }
@@ -54,7 +54,7 @@ function abaSituacao(o) {
     ${linhas.map((l) => `<tr><td><b>${esc(l.nome)}</b><br><span class="suave">${esc(l.funcao)}${l.cadastrada ? '' : ', sem cadastro'}${l.prevista ? '' : ', fora da lista da equipe'}</span></td>
       ${cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return `<td>${r ? `${selo(r)}<br><span class="suave">${dia(r.prova_fim || r.presenca_em)}${semCarga(r) ? '<br>Falta confirmar 1 hora' : ''}</span>` : '<span class="selo">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><div class="acoes" style="margin-top:20px"><button class="leve" id="csv">Baixar planilha (CSV)</button></div>
-    <p class="suave" style="margin-top:12px">Se o nome cadastrado for diferente do nome da lista, a pessoa aparece duas vezes. Corrija a lista em "Equipe e acesso".</p>`;
+    <p class="suave" style="margin-top:12px">Se o nome cadastrado for diferente do nome da lista, a pessoa aparece duas vezes. Corrija a lista em "Equipe".</p>`;
   $('#csv').onclick = () => {
     const cel = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
     const corpo = [['Nome', 'Função', 'Padrão', 'Título', 'Versão', 'Modalidade', 'Situação', 'Nota', 'Minutos entre presença e prova', 'Presença', 'Fim da prova', 'Certificado'],
@@ -140,15 +140,12 @@ async function telaEvidencia(args) {
 }
 
 function abaAjustes(o) {
-  o.innerHTML = `<div class="duplo"><form id="equipe"><h2>Equipe que precisa treinar</h2><p>Uma pessoa por linha, com nome e função separados por ponto e vírgula.</p>
-    <label>Equipe<textarea name="t" rows="14">${esc(painel.equipe.map((p) => `${p.nome}; ${p.funcao || ''}`).join('\n'))}</textarea></label><p class="erro" role="alert"></p><button type="submit">Salvar equipe</button></form>
-    <form id="acesso"><h2>Código de acesso</h2><p>Quem recebe o link precisa deste código para se cadastrar. O código atual não aparece aqui; se esquecer, defina outro.</p>
-    <label>Novo código<small>8 caracteres ou mais</small><input name="c" minlength="8" autocapitalize="characters" autocomplete="off" required></label><p class="erro" role="alert"></p><button type="submit">Definir código</button></form></div>`;
+  o.innerHTML = `<form id="equipe" style="max-width:560px"><h2>Equipe que precisa treinar</h2><p>Uma pessoa por linha, com nome e função separados por ponto e vírgula.</p>
+    <label>Equipe<textarea name="t" rows="14">${esc(painel.equipe.map((p) => `${p.nome}; ${p.funcao || ''}`).join('\n'))}</textarea></label><p class="erro" role="alert"></p><button type="submit">Salvar equipe</button></form>`;
   aoEnviar($('#equipe'), async (f) => {
     const equipe = f.t.split('\n').map((l) => l.split(';')).filter((l) => l[0].trim()).map(([nome, funcao]) => ({ nome, funcao: funcao || '' }));
     await API.rpcGestor('tp_salvar_equipe', { p_equipe: equipe });
     avisar('Equipe salva.');
     await rota();
   });
-  aoEnviar($('#acesso'), async (f) => { await API.rpcGestor('tp_definir_codigo_acesso', { p_codigo: f.c }); avisar('Código definido.'); await rota(); });
 }
