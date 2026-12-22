@@ -279,15 +279,15 @@ async function rota() {
   const secao = ['validar', 'painel'].includes(h) ? h : 'inicio';
   document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === secao ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   window.scrollTo(0, 0);
+  if (h === 'boas-vindas') abrirBoasVindas();
   try {
     if (h === 'validar') return telaValidar();
     if (h === 'painel') return await telaPainel();
     await carregar();
-    if (!dados) { telaCadastro(); return talvezBoasVindas(h); }
+    if (!dados) return telaCadastro();
     if (h.startsWith('t-')) return await telaTreinamento(h.slice(2));
     if (h.startsWith('c-')) return await telaCertificado(h.slice(2));
-    telaLista();
-    talvezBoasVindas(h);
+    return telaLista();
   } catch (e) {
     tela.innerHTML = `<div class="largura secao"><h1>Não foi possível abrir</h1><p>${esc(e.message)}</p><button id="denovo">Tentar de novo</button></div>`;
     $('#denovo').onclick = rota;
