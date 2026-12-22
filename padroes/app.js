@@ -84,7 +84,7 @@ function telaLista() {
     <p>${esc(c.nome)}, ${esc(c.funcao)}, ${esc(c.empresa)}. ${c.contrato ? `Contrato ${esc(c.contrato)}. ` : ''}<button class="leve pequeno" id="trocar">Não é você?</button></p>
     <p><b>${feitos} de ${prontos.length}</b> treinamentos disponíveis concluídos.</p>
     <ul class="lista">${prontos.map((p) => `<li><div><h3>${esc(p.titulo)}</h3>
-      <p class="suave">${esc(p.codigo)}, versão ${esc(p.versao)}. ${p.ead ? 'Aceito a distância' : 'Turma presencial'}. ${carga(p.minutos)}, mais prova de ${p.questoes} questões.</p></div>
+      <p class="suave">${esc(p.codigo)}, versão ${esc(p.versao)}. ${p.ead ? 'Aceito a distância' : 'Presencial'}. ${carga(p.minutos)}, mais prova de ${p.questoes} questões.</p></div>
       <div class="acoes">${selo(ultima(p.codigo))}<a class="botao" href="#t-${esc(p.codigo)}">Abrir</a></div></li>`).join('')}</ul>
     ${outros.length ? `<h2>Em preparação</h2><ul class="lista breve">${outros.map((p) => `<li><span>${esc(p.titulo)}</span><span class="suave">${esc(p.codigo)}</span></li>`).join('')}</ul>` : ''}
   </div>`;
@@ -140,18 +140,17 @@ async function telaTreinamento(codigo) {
 function blocoPresenca(s, d, anterior) {
   s.innerHTML = `${anterior?.situacao === 'REPROVADO' ? `<p class="nota">Você fez ${num(anterior.nota)}% na última prova e o mínimo é ${d.nota_minima}%. Refaça o treinamento, registrando nova presença.</p>` : ''}
     <form class="caixa" id="presenca"><h2>Registre sua presença</h2><div class="duplo"><div>
-      <p>${d.ead ? 'Este treinamento pode ser feito a distância. Se você estiver em uma turma presencial, digite o código dela.'
-        : 'Este treinamento é presencial. O instrutor mostra o código da turma na sala.'}</p>
-      <label>Código da turma${d.ead ? '<small>Deixe em branco se estiver fazendo a distância</small>' : ''}<input name="turma" autocapitalize="characters" autocomplete="off" maxlength="6" ${d.ead ? '' : 'required'}></label>
+      <p>Assine no quadro e registre a presença. A data e a hora ficam gravadas.</p>
+      ${d.ead ? '' : '<p>Este treinamento é presencial. O instrutor confirma sua participação antes de liberar o certificado.</p>'}
       <p>A carga prevista é de ${carga(d.minutos)}, mais a prova.</p></div>
       <div><p style="margin-bottom:4px"><b>Assinatura</b></p><canvas class="quadro" id="quadro" aria-label="Quadro para assinar com o dedo ou o mouse"></canvas>
       <div class="acoes" style="margin-top:8px"><span class="suave">Assine com o dedo ou o mouse.</span><button type="button" class="leve pequeno" id="limpar">Limpar</button></div></div></div>
       <p class="erro" role="alert"></p><button type="submit">Registrar presença</button></form>`;
   const quadro = prepararQuadro($('#quadro'));
   $('#limpar').onclick = quadro.limpar;
-  aoEnviar($('#presenca'), async (f) => {
+  aoEnviar($('#presenca'), async () => {
     if (quadro.vazio()) throw new Error('Assine no quadro antes de registrar a presença.');
-    await API.rpc('tp_registrar_presenca', { p_token: token(), p_codigo: d.codigo, p_senha_turma: f.turma, p_assinatura: quadro.imagem() });
+    await API.rpc('tp_registrar_presenca', { p_token: token(), p_codigo: d.codigo, p_assinatura: quadro.imagem() });
     avisar('Presença registrada.');
     await rota();
   });
@@ -183,7 +182,7 @@ function prepararQuadro(c) {
 
 function blocoAndamento(s, d, p) {
   s.innerHTML = `<div class="caixa"><h2>${p.prova_inicio ? 'Prova em andamento' : 'Presença registrada'}</h2>
-    <p>${diaHora(p.presenca_em)}.${p.turma ? ` Turma em ${esc(p.turma.local)}, com ${esc(p.turma.instrutor)}.` : ''} Estude os módulos abaixo e depois faça a prova.</p>
+    <p>${diaHora(p.presenca_em)}. Estude os módulos abaixo e depois faça a prova.</p>
     <div class="acoes"><button id="fazer-prova">${p.prova_inicio ? 'Continuar a prova' : 'Começar a prova'}</button><a class="botao leve" href="#inicio">Outros treinamentos</a></div></div>`;
   $('#fazer-prova').onclick = (ev) => executar(ev.target, () => telaProva(d, p));
 }
@@ -248,7 +247,7 @@ function telaResultado(d, r) {
   tela.innerHTML = `<div class="cabeca"><div class="largura"><h1>${ok ? 'Você foi aprovado' : 'Você não atingiu a nota mínima'}</h1><p>${esc(d.codigo)}, ${esc(d.titulo)}</p></div></div>
     <div class="largura secao"><p class="placar">${num(r.nota)}%</p><p>${r.acertos} de ${r.total} questões certas. O mínimo é ${r.nota_minima}%.</p>
     ${r.rever.length ? `<h2>Itens do padrão para rever</h2><ul>${r.rever.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
-    ${ok ? '' : '<p>Refaça o treinamento e a prova antes de iniciar o serviço. Fale com o SMS para participar de nova turma.</p>'}
+    ${ok ? '' : '<p>Refaça o treinamento e a prova antes de iniciar o serviço. Fale com o SMS se precisar de apoio.</p>'}
     ${ok ? `<p>${ESPERA}</p>` : ''}
     <div class="acoes">${ok ? '' : `<a class="botao" href="#t-${esc(d.codigo)}">Voltar ao treinamento</a>`}<a class="botao ${ok ? '' : 'leve'}" href="#inicio">Outros treinamentos</a></div></div>`;
   window.scrollTo(0, 0);
