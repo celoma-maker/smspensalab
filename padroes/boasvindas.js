@@ -1,6 +1,6 @@
 // Pop-up de boas-vindas: uma plataforma que acende conforme a pessoa toca nos pontos.
 // Só apresentação. Nada daqui é gravado no banco nem conta como treinamento.
-const CHAVE_BV = 'padroes_boasvindas';
+let boasVindasVistas = false; // só na memória: volta a abrir quando a página é aberta ou atualizada
 const PONTOS = [
   { id: 'heli', x: 158, y: 136, t: 'Heliponto', f: 'Embarque só com os treinamentos em dia. É assim que todos voltam para casa bem.' },
   { id: 'casa', x: 166, y: 212, t: 'Planejamento', f: 'Nenhum trabalho começa sem planejamento e autorização. Na dúvida, pare e pergunte.' },
@@ -97,6 +97,8 @@ function cenaPlataforma() {
 function abrirBoasVindas(nome) {
   const d = $('#boasvindas');
   if (d.open) return;
+  boasVindasVistas = true;
+  d.className = '';
   const primeiro = (nome || '').trim().split(/\s+/)[0];
   d.innerHTML = `<div class="bv-cena">${cenaPlataforma()}</div>
     <div class="bv-texto">
@@ -145,7 +147,7 @@ function abrirBoasVindas(nome) {
   };
   $('.bv-ir', d).onclick = $('.bv-fechar', d).onclick = () => d.close();
   d.onclose = () => {
-    try { sessionStorage.setItem(CHAVE_BV, '1'); } catch { /* navegação privada */ }
+    if (d.open) return; // reaberto antes deste aviso chegar
     d.innerHTML = '';
     d.className = '';
     if (location.hash === '#boas-vindas') history.replaceState(null, '', '#inicio');
@@ -153,9 +155,7 @@ function abrirBoasVindas(nome) {
   d.showModal();
 }
 
-// Abre sozinho uma vez por visita; o endereço #boas-vindas abre sempre.
+// Abre sozinho a cada abertura da página; o endereço #boas-vindas abre sempre.
 function talvezBoasVindas(h) {
-  let visto = false;
-  try { visto = !!sessionStorage.getItem(CHAVE_BV); } catch { /* navegação privada */ }
-  if (h === 'boas-vindas' || (h === 'inicio' && !visto)) abrirBoasVindas(dados?.colaborador?.nome);
+  if (h === 'boas-vindas' || (h === 'inicio' && !boasVindasVistas)) abrirBoasVindas(dados?.colaborador?.nome);
 }
