@@ -41,6 +41,9 @@ function melhorRegistro(chave, codigo) {
     .sort((a, b) => peso[b.situacao] - peso[a.situacao])[0];
 }
 
+// Quem já começou a prova com menos tempo do que a carga prevista.
+const abaixoDaCarga = (r) => r && r.prova_inicio && !cumpriuCarga(r);
+
 function abaSituacao(o) {
   const cols = painel.padroes.filter((p) => p.publicado);
   const linhas = pessoas();
@@ -48,13 +51,14 @@ function abaSituacao(o) {
   o.innerHTML = `<h2>${faltam ? `${faltam} de ${linhas.length} pessoas ainda têm treinamento pendente` : 'Todos concluíram os treinamentos disponíveis'}</h2>
     <div class="rolagem"><table class="matriz"><thead><tr><th>Nome</th>${cols.map((c) => `<th>${esc(c.codigo)}<br>${esc(c.titulo)}</th>`).join('')}</tr></thead><tbody>
     ${linhas.map((l) => `<tr><td><b>${esc(l.nome)}</b><br><span class="suave">${esc(l.funcao)}${l.cadastrada ? '' : ', sem cadastro'}${l.prevista ? '' : ', fora da lista da equipe'}</span></td>
-      ${cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return `<td>${r ? `${selo(r)}<br><span class="suave">${dia(r.prova_fim || r.presenca_em)}</span>` : '<span class="selo">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
+      ${cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return `<td>${r ? `${selo(r)}<br><span class="suave">${dia(r.prova_fim || r.presenca_em)}${abaixoDaCarga(r) ? `<br>${tempoFeito(r)} de treinamento` : ''}</span>` : '<span class="selo">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><div class="acoes" style="margin-top:20px"><button class="leve" id="csv">Baixar planilha (CSV)</button></div>
+    ${painel.participacoes.some((p) => p.situacao === 'APROVADO' && abaixoDaCarga(p)) ? '<p class="nota">Há aprovados com menos tempo do que a carga prevista. O Anexo de SMS pede no mínimo 1 hora por padrão, e a Petrobras pode recusar essas evidências.</p>' : ''}
     <p class="suave" style="margin-top:12px">Se o nome cadastrado for diferente do nome da lista, a pessoa aparece duas vezes. Corrija a lista em "Equipe e acesso".</p>`;
   $('#csv').onclick = () => {
     const cel = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
-    const corpo = [['Nome', 'Função', 'Padrão', 'Título', 'Versão', 'Modalidade', 'Situação', 'Nota', 'Presença', 'Fim da prova', 'Certificado'],
-      ...linhas.flatMap((l) => cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return [l.nome, l.funcao, c.codigo, c.titulo, r?.versao, r?.modalidade, r ? SITUACAO[r.situacao] : 'Falta', num(r?.nota), diaHora(r?.presenca_em), diaHora(r?.prova_fim), r?.certificado]; }))];
+    const corpo = [['Nome', 'Função', 'Padrão', 'Título', 'Versão', 'Modalidade', 'Situação', 'Nota', 'Tempo (min)', 'Presença', 'Fim da prova', 'Certificado'],
+      ...linhas.flatMap((l) => cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return [l.nome, l.funcao, c.codigo, c.titulo, r?.versao, r?.modalidade, r ? SITUACAO[r.situacao] : 'Falta', num(r?.nota), r?.prova_inicio ? minutosFeitos(r) : '', diaHora(r?.presenca_em), diaHora(r?.prova_fim), r?.certificado]; }))];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`\ufeff${corpo.map((l) => l.map(cel).join(';')).join('\r\n')}`], { type: 'text/csv' }));
     a.download = 'situacao-treinamentos-padroes.csv';
@@ -69,7 +73,7 @@ function abaTurmas(o) {
   o.innerHTML = `<form class="caixa" id="turma"><h2>Abrir turma presencial</h2><p>Abra a turma na hora de começar. O sistema registra a data e a hora e gera o código para os participantes.</p>
     <div class="duplo"><div><label>Padrão<select name="codigo" required>${cols.map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)}, ${esc(c.titulo)}</option>`).join('')}</select></label>
     <label>Local<input name="local" required maxlength="120"></label></div>
-    <div><label>Instrutor<input name="instrutor" required maxlength="120"></label><label>Qualificação do instrutor<input name="qualificacao" required maxlength="160" placeholder="Cargo e registro profissional"></label></div></div>
+    <div><label>Instrutor<input name="instrutor" value="Marcelo Alves" required maxlength="120"></label><label>Qualificação do instrutor<input name="qualificacao" value="Técnico em Segurança do Trabalho, SMS Pensalab" required maxlength="160"></label></div></div>
     <label class="marcar"><input type="checkbox" name="confere" required><span id="versao"></span></label>
     <p class="erro" role="alert"></p><button type="submit">Abrir turma agora</button></form>
     <h2>Turmas</h2>${painel.turmas.length ? `<ul class="lista">${painel.turmas.map((t) => `<li><div><h3>${esc(t.codigo)}</h3><p>${diaHora(t.aberta_em)}, ${esc(t.local)}, com ${esc(t.instrutor)}. ${t.presentes} presente${t.presentes === 1 ? '' : 's'}.</p>

@@ -29,7 +29,7 @@ create table treino.padroes (
   versao text,
   ead boolean not null default false,          -- LPA/Anexo de SMS aceita EAD?
   nota_minima int not null default 70 check (nota_minima between 1 and 100),
-  minutos int not null default 60 check (minutos >= 0),
+  minutos int not null default 60 check (minutos >= 0), -- carga de referência
   publicado boolean not null default false,
   aviso text,
   conteudo_programatico text,
@@ -95,6 +95,7 @@ create table treino.participacoes (
   assinatura text not null,
   presenca_em timestamptz not null default now(),
   segundos_estudo int not null default 0,
+  tempo_seg int,                               -- fixado quando a prova começa
   ultimo_pulso timestamptz not null default now(),
   prova_inicio timestamptz,
   prova_fim timestamptz,
@@ -187,13 +188,17 @@ begin
   return u;
 end $$;
 
--- A partir de quando a prova fica liberada (nulo = ainda não dá para prever).
-create function treino.segundos_faltando(p treino.participacoes) returns int
+-- Tempo real de treinamento, em segundos. É informativo: não trava a prova, mas
+-- vai para a evidência e o painel. No presencial, conta da presença até o
+-- começo da prova, descontando o período em que a pessoa ainda estava em outro
+-- treinamento, para a mesma hora não valer duas vezes.
+create function treino.segundos_treino(p treino.participacoes) returns int
 language sql stable set search_path = ''
 as $$
-  select greatest(0, p.minutos * 60 - case
-    when p.modalidade = 'PRESENCIAL' then floor(extract(epoch from now() - p.presenca_em))::int
-    else p.segundos_estudo end)
+  select coalesce(p.tempo_seg, case when p.modalidade = 'EAD' then p.segundos_estudo else
+    greatest(0, floor(extract(epoch from now() - greatest(p.presenca_em, (
+      select max(o.prova_fim) from treino.participacoes o
+       where o.colaborador_id = p.colaborador_id and o.id <> p.id)))))::int end)
 $$;
 
 create function treino.participacao_json(p treino.participacoes) returns jsonb
@@ -203,8 +208,7 @@ as $$
     'id', p.id, 'codigo', p.codigo, 'versao', p.versao, 'modalidade', p.modalidade,
     'presenca_em', p.presenca_em, 'situacao', p.situacao, 'prova_inicio', p.prova_inicio,
     'prova_fim', p.prova_fim, 'acertos', p.acertos, 'total', p.total, 'nota', p.nota,
-    'nota_minima', p.nota_minima, 'minutos', p.minutos, 'segundos_estudo', p.segundos_estudo,
-    'falta_seg', treino.segundos_faltando(p),
+    'nota_minima', p.nota_minima, 'minutos', p.minutos, 'tempo_seg', treino.segundos_treino(p),
     'turma', (select jsonb_build_object('local', t.local, 'instrutor', t.instrutor)
               from treino.turmas t where t.id = p.turma_id),
     'certificado', (select c.codigo from treino.certificados c
@@ -331,14 +335,11 @@ as $$
 declare p treino.participacoes := treino.minha_participacao(p_token, p_id);
 begin
   if p.situacao <> 'EM_CURSO' then raise exception 'Esta prova já foi encerrada.'; end if;
-  if treino.segundos_faltando(p) > 0 then
-    raise exception 'A prova é liberada depois de % minutos de treinamento.', p.minutos;
-  end if;
   if not exists (select 1 from treino.questoes q where q.codigo = p.codigo and q.versao = p.versao) then
     raise exception 'A prova desta versão do padrão não está cadastrada.';
   end if;
   if p.prova_inicio is null then
-    update treino.participacoes set prova_inicio = now() where id = p.id;
+    update treino.participacoes set prova_inicio = now(), tempo_seg = treino.segundos_treino(p) where id = p.id;
   end if;
   return (select jsonb_agg(jsonb_build_object('ordem', q.ordem, 'enunciado', q.enunciado,
                                               'alternativas', q.alternativas) order by q.ordem)

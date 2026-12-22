@@ -47,7 +47,7 @@ function telaCadastro() {
   tela.innerHTML = `<section class="capa"><div class="largura">
     <div>
       <h1>Treinamentos dos padrões Petrobras</h1>
-      <p>Faça aqui os treinamentos exigidos antes do embarque. Você precisa de cerca de 1 hora por padrão, mais a prova.</p>
+      <p>Faça aqui os treinamentos exigidos antes do embarque. A carga prevista é de 1 hora por padrão, mais a prova.</p>
       <ol><li>Faça seu cadastro.</li><li>Registre a presença e assine.</li><li>Estude os módulos.</li><li>Responda a prova.</li><li>Baixe o certificado.</li></ol>
       <img src="${window.ARARA || 'arara.png'}" alt="">
     </div>
@@ -124,7 +124,7 @@ async function telaTreinamento(codigo) {
   if (!d) { location.hash = '#inicio'; return; }
   const p = ultima(codigo);
   const aberta = p?.situacao === 'EM_CURSO' ? p : null;
-  const etapa = !p ? 0 : aberta ? (aberta.falta_seg > 0 ? 1 : 2) : p.situacao === 'APROVADO' ? 3 : 0;
+  const etapa = !p ? 0 : aberta ? (aberta.prova_inicio ? 2 : 1) : p.situacao === 'APROVADO' ? 3 : 0;
   tela.innerHTML = `<div class="cabeca"><div class="largura"><a href="#inicio">Voltar aos treinamentos</a><h1>${esc(d.titulo)}</h1>
       <p>${esc(d.codigo)}, versão ${esc(aberta?.versao || d.versao)}</p></div></div>
     <div class="largura"><ol class="etapas">${['Presença', 'Módulos', 'Prova', 'Certificado'].map((n, i) => `<li class="${i < etapa ? 'feita' : ''} ${i === etapa ? 'atual' : ''}" ${i === etapa ? 'aria-current="step"' : ''}>${n}</li>`).join('')}</ol></div>
@@ -145,7 +145,7 @@ function blocoPresenca(s, d, anterior) {
       <p>${d.ead ? 'Este treinamento pode ser feito a distância. Se você estiver em uma turma presencial, digite o código dela.'
         : 'Este treinamento é presencial. O instrutor mostra o código da turma na sala.'}</p>
       <label>Código da turma${d.ead ? '<small>Deixe em branco se estiver fazendo a distância</small>' : ''}<input name="turma" autocapitalize="characters" autocomplete="off" maxlength="6" ${d.ead ? '' : 'required'}></label>
-      <p>A prova é liberada depois de ${carga(d.minutos)} de treinamento.</p></div>
+      <p>A carga prevista é de ${carga(d.minutos)}, mais a prova.</p></div>
       <div><p style="margin-bottom:4px"><b>Assinatura</b></p><canvas class="quadro" id="quadro" aria-label="Quadro para assinar com o dedo ou o mouse"></canvas>
       <div class="acoes" style="margin-top:8px"><span class="suave">Assine com o dedo ou o mouse.</span><button type="button" class="leve pequeno" id="limpar">Limpar</button></div></div></div>
       <p class="erro" role="alert"></p><button type="submit">Registrar presença</button></form>`;
@@ -184,37 +184,38 @@ function prepararQuadro(c) {
 }
 
 function blocoAndamento(s, d, p) {
-  let falta = p.falta_seg;
   const ead = p.modalidade === 'EAD';
+  let seg = p.tempo_seg;
   s.innerHTML = `<div class="caixa"><div class="duplo"><div>
-      <h2 id="t-prova"></h2><p class="relogio" id="relogio"></p><div class="barra"><i id="andou"></i></div></div>
+      <h2>Tempo de treinamento</h2><p class="relogio" id="relogio"></p><div class="barra"><i id="andou"></i></div>
+      <p class="suave">Carga prevista: ${carga(p.minutos)}. O tempo é só informativo e não trava a prova.</p></div>
       <div><p>Presença registrada em ${diaHora(p.presenca_em)}.${p.turma ? ` Turma em ${esc(p.turma.local)}, com ${esc(p.turma.instrutor)}.` : ''}</p>
-      <p>${ead ? 'O tempo conta enquanto esta página estiver aberta na tela. Se você sair, continua de onde parou.' : 'Acompanhe o instrutor. Os módulos abaixo ficam disponíveis para consulta.'}</p>
-      <button id="fazer-prova">${p.prova_inicio ? 'Continuar a prova' : 'Começar a prova'}</button></div></div></div>`;
+      <p>O tempo real fica registrado na evidência.${ead ? ' Ele conta enquanto esta página estiver aberta na tela.' : ''}</p>
+      <div class="acoes"><button id="fazer-prova">${p.prova_inicio ? 'Continuar a prova' : 'Começar a prova'}</button><a class="botao leve" href="#inicio">Outros treinamentos</a></div></div></div></div>`;
   const mostra = () => {
-    const pronto = falta <= 0;
-    $('#t-prova').textContent = pronto ? 'Prova liberada' : 'Tempo até a prova';
-    $('#relogio').textContent = `${String(Math.floor(Math.max(0, falta) / 60)).padStart(2, '0')}:${String(Math.max(0, falta) % 60).padStart(2, '0')}`;
-    $('#andou').style.width = `${p.minutos ? 100 - Math.max(0, falta) / (p.minutos * 60) * 100 : 100}%`;
-    $('#fazer-prova').disabled = !pronto;
+    $('#relogio').textContent = `${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
+    $('#andou').style.width = `${p.minutos ? Math.min(100, seg / (p.minutos * 60) * 100) : 100}%`;
   };
   mostra();
-  const conta = () => !ead || document.visibilityState === 'visible';
-  relogio = setInterval(() => { if (falta > 0 && conta()) { falta--; mostra(); if (falta === 0) sincronizar(false); } }, 1000);
-  const sincronizar = async (retomando) => {
-    try {
-      const n = await API.rpc('tp_pulso', { p_token: token(), p_id: p.id, p_retomando: retomando });
-      falta = n.falta_seg;
-      Object.assign(p, n);
-      if ($('#relogio')) mostra();
-    } catch { /* tenta de novo no próximo pulso */ }
-  };
-  sincronizar(true);
-  if (falta > 0) {
+  if (!p.prova_inicio) {
+    const conta = () => !ead || document.visibilityState === 'visible';
+    const sincronizar = async (retomando) => {
+      try {
+        const n = await API.rpc('tp_pulso', { p_token: token(), p_id: p.id, p_retomando: retomando });
+        seg = n.tempo_seg;
+        if ($('#relogio')) mostra();
+      } catch { /* tenta de novo no próximo pulso */ }
+    };
+    relogio = setInterval(() => { if (conta()) { seg++; mostra(); } }, 1000);
     pulso = setInterval(() => { if (conta()) sincronizar(false); }, 30000);
+    sincronizar(true);
     if (ead) aoVoltar = () => sincronizar(document.visibilityState === 'visible');
   }
-  $('#fazer-prova').onclick = (ev) => executar(ev.target, () => telaProva(d, p));
+  $('#fazer-prova').onclick = (ev) => {
+    if (p.prova_inicio || seg >= p.minutos * 60) return executar(ev.target, () => telaProva(d, p));
+    return confirmar('Começar a prova agora?', `Você tem ${tempoFeito({ tempo_seg: seg })} de treinamento e a carga prevista é de ${carga(p.minutos)}. O tempo real fica na evidência e para de contar quando a prova começa.`,
+      'Começar a prova', () => telaProva(d, p));
+  };
 }
 let aoVoltar = null;
 document.addEventListener('visibilitychange', () => aoVoltar?.());

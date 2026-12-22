@@ -6,6 +6,11 @@ const hora = (v) => (v ? new Date(v).toLocaleTimeString('pt-BR', { ...FUSO, hour
 const diaHora = (v) => (v ? `${dia(v)} às ${hora(v)}` : '');
 const num = (v) => (v == null ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
 const carga = (min) => (min % 60 ? `${min} minutos` : `${min / 60} hora${min > 60 ? 's' : ''}`);
+// Tempo registrado de fato, para a evidência e o painel. O certificado traz só a
+// carga horária do curso.
+const minutosFeitos = (p) => Math.floor((p.tempo_seg || 0) / 60);
+const cumpriuCarga = (p) => minutosFeitos(p) >= p.minutos;
+const tempoFeito = (p) => { const m = minutosFeitos(p); return m < 1 ? 'menos de 1 minuto' : `${m} minuto${m === 1 ? '' : 's'}`; };
 const codigoCert = (c) => String(c).replace(/(.{4})(?=.)/g, '$1-');
 const imagem = (v) => (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v || '') ? v : '');
 const modalidade = (m) => (m === 'EAD' ? 'a distância (EAD)' : 'presencial');
@@ -22,7 +27,8 @@ function folhaCertificado(c) {
     <p class="pessoa">${esc(c.nome)}</p>
     <p>${esc(c.funcao)}, ${esc(c.empresa)}, contrato ${esc(c.contrato)}, participou do treinamento no padrão
       <b>${esc(c.codigo)}, ${esc(c.titulo)}</b>, versão ${esc(c.versao)}, na modalidade ${modalidade(c.modalidade)}, ${quando}${c.local ? `, em ${esc(c.local)}` : ''},
-      com carga horária de ${carga(c.minutos)}, e foi aprovado na prova com nota ${num(c.nota)}% (mínimo de ${c.nota_minima}%).</p>
+      e foi aprovado na prova com nota ${num(c.nota)}% (mínimo de ${c.nota_minima}%).</p>
+    <p>Carga horária do curso: <b>${carga(c.minutos)}</b></p>
     <p class="programa"><b>Conteúdo:</b> ${esc(c.conteudo_programatico)}</p>
     <div class="assinar">
       ${c.instrutor ? `<div>${esc(c.instrutor)}<br>${esc(c.instrutor_qualificacao)}<br>Instrutor</div>` : ''}
@@ -40,14 +46,14 @@ function folhaPresenca(t, ps) {
     <h1>${esc(t.codigo)}, ${esc(a.titulo)}</h1>
     <table><tbody>
       <tr><td><b>Versão do padrão</b></td><td>${esc(t.versao)}</td><td><b>Modalidade</b></td><td>Presencial</td></tr>
-      <tr><td><b>Abertura da turma</b></td><td>${diaHora(t.aberta_em)}</td><td><b>Carga horária</b></td><td>${a.minutos ? carga(a.minutos) : ''}, mais a prova</td></tr>
+      <tr><td><b>Abertura da turma</b></td><td>${diaHora(t.aberta_em)}</td><td><b>Carga prevista</b></td><td>${a.minutos ? carga(a.minutos) : ''}, mais a prova</td></tr>
       <tr><td><b>Local</b></td><td>${esc(t.local)}</td><td><b>Instrutor</b></td><td>${esc(t.instrutor)}<br>${esc(t.instrutor_qualificacao)}</td></tr>
       <tr><td><b>Conteúdo</b></td><td colspan="3">${esc(a.conteudo_programatico)}</td></tr>
     </tbody></table>
     <h2>Participantes</h2>
-    <table><thead><tr><th>Nº</th><th>Nome</th><th>Função e empresa</th><th>Presença</th><th>Assinatura</th><th>Nota</th><th>Resultado</th></tr></thead><tbody>
+    <table><thead><tr><th>Nº</th><th>Nome</th><th>Função e empresa</th><th>Presença</th><th>Assinatura</th><th>Tempo</th><th>Nota</th><th>Resultado</th></tr></thead><tbody>
       ${ps.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.nome)}</td><td>${esc(p.funcao)}<br>${esc(p.empresa)}</td><td>${dia(p.presenca_em)}<br>${hora(p.presenca_em)}</td>
-        <td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td><td>${p.nota == null ? '' : `${num(p.nota)}%`}</td>
+        <td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td><td>${p.tempo_seg == null ? '' : tempoFeito(p)}</td><td>${p.nota == null ? '' : `${num(p.nota)}%`}</td>
         <td>${SITUACAO[p.situacao]}${p.situacao === 'ANULADO' ? `: ${esc(p.anulado_motivo)}` : ''}</td></tr>`).join('')}
     </tbody></table>
     <p class="rodape">Presença e assinatura registradas pelo próprio participante, no aparelho usado no treinamento, com data e hora do servidor.</p>
@@ -66,10 +72,11 @@ function folhaProva(p) {
     <table><tbody>
       <tr><td><b>Participante</b></td><td>${esc(p.nome)}</td><td><b>Função</b></td><td>${esc(p.funcao)}</td></tr>
       <tr><td><b>Empresa</b></td><td>${esc(p.empresa)}</td><td><b>Contrato</b></td><td>${esc(p.contrato)}</td></tr>
-      <tr><td><b>Versão do padrão</b></td><td>${esc(p.versao)}</td><td><b>Modalidade</b></td><td>${p.modalidade === 'EAD' ? `EAD, ${Math.floor(p.segundos_estudo / 60)} min de estudo registrados` : 'Presencial'}</td></tr>
+      <tr><td><b>Versão do padrão</b></td><td>${esc(p.versao)}</td><td><b>Modalidade</b></td><td>${p.modalidade === 'EAD' ? 'EAD' : 'Presencial'}</td></tr>
       <tr><td><b>Presença</b></td><td>${diaHora(p.presenca_em)}</td><td><b>Prova</b></td><td>${p.prova_fim ? `${diaHora(p.prova_inicio)} até ${hora(p.prova_fim)}` : ''}</td></tr>
       <tr><td><b>Resultado</b></td><td>${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${p.acertos} de ${p.total} (${num(p.nota)}%). Mínimo: ${p.nota_minima}%`}${p.situacao === 'ANULADO' ? `. Motivo: ${esc(p.anulado_motivo)}` : ''}</td>
         <td><b>Assinatura</b></td><td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td></tr>
+      <tr><td><b>Tempo registrado</b></td><td colspan="3">${p.tempo_seg == null ? 'Prova não iniciada' : `${tempoFeito(p)}, até o começo da prova. Carga prevista: ${carga(p.minutos)}`}</td></tr>
       ${p.certificado ? `<tr><td><b>Certificado</b></td><td colspan="3">${esc(codigoCert(p.certificado.certificado))}</td></tr>` : ''}
     </tbody></table>
     <h2>Respostas</h2>${provas}
