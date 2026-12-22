@@ -126,7 +126,6 @@ legend { font: 600 1.12rem/1.4 var(--titulo); padding: 0; margin-bottom: 10px; f
 .abas button[aria-selected=true] { color: var(--tinta); box-shadow: inset 0 -4px var(--laranja); }
 .matriz td, .matriz th { white-space: nowrap; }
 .matriz td:first-child { position: sticky; left: 0; background: #fff; white-space: normal; min-width: 170px; }
-.senha { font: 800 clamp(2.2rem, 9vw, 4rem)/1.1 var(--titulo); letter-spacing: .12em; color: var(--azul); }
 
 #aviso { position: fixed; inset: auto 16px 20px; margin: auto; width: fit-content; max-width: 560px; background: var(--tinta); color: #fff; padding: 12px 20px; border-radius: 10px; opacity: 0; transform: translateY(20px); transition: .2s; pointer-events: none; z-index: 9; }
 #aviso.visivel { opacity: 1; transform: none; }

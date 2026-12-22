@@ -14,6 +14,8 @@ const tempoFeito = (p) => { const m = minutosFeitos(p); return m < 1 ? 'menos de
 const codigoCert = (c) => String(c).replace(/(.{4})(?=.)/g, '$1-');
 const imagem = (v) => (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v || '') ? v : '');
 const modalidade = (m) => (m === 'EAD' ? 'a distância (EAD)' : 'presencial');
+// O padrão presencial só vira presencial quando o instrutor confirma local e hora no painel.
+const modalidadeCurta = (p) => (p.modalidade === 'PRESENCIAL' ? 'Presencial' : p.ead ? 'EAD' : 'Presencial, a confirmar pelo instrutor');
 const SITUACAO = { EM_CURSO: 'Em andamento', APROVADO: 'Aprovado', REPROVADO: 'Reprovado', ANULADO: 'Anulado' };
 const enderecoValidar = () => `${location.origin}${location.pathname}#validar`;
 
@@ -33,7 +35,7 @@ function folhaCertificado(c) {
     <h1>Certificado de treinamento</h1>
     <p>Certificamos que</p>
     <p class="pessoa">${esc(c.nome)}</p>
-    <p>${esc(c.funcao)}, ${esc(c.empresa)}, contrato ${esc(c.contrato)}, participou do treinamento no padrão
+    <p>${esc(c.funcao)}, ${esc(c.empresa)}${c.contrato ? `, contrato ${esc(c.contrato)}` : ''}, participou do treinamento no padrão
       <b>${esc(c.codigo)}, ${esc(c.titulo)}</b>, versão ${esc(c.versao)}, na modalidade ${modalidade(c.modalidade)}, ${quando}${c.local ? `, em ${esc(c.local)}` : ''},
       e foi aprovado na prova com nota ${num(c.nota)}% (mínimo de ${c.nota_minima}%).</p>
     <p>Carga horária: <b>${carga(c.minutos)}</b></p>
@@ -53,7 +55,7 @@ function folhaPresenca(t, ps) {
     <h1>${esc(t.codigo)}, ${esc(a.titulo)}</h1>
     <table><tbody>
       <tr><td><b>Versão do padrão</b></td><td>${esc(t.versao)}</td><td><b>Modalidade</b></td><td>Presencial</td></tr>
-      <tr><td><b>Abertura da turma</b></td><td>${diaHora(t.aberta_em)}</td><td><b>Carga prevista</b></td><td>${a.minutos ? carga(a.minutos) : ''}, mais a prova</td></tr>
+      <tr><td><b>Início do treinamento</b></td><td>${diaHora(t.aberta_em)}</td><td><b>Carga prevista</b></td><td>${a.minutos ? carga(a.minutos) : ''}, mais a prova</td></tr>
       <tr><td><b>Local</b></td><td>${esc(t.local)}</td><td><b>Instrutor</b></td><td>${esc(t.instrutor)}<br>${esc(t.instrutor_qualificacao)}</td></tr>
       <tr><td><b>Conteúdo</b></td><td colspan="3">${esc(a.conteudo_programatico)}</td></tr>
     </tbody></table>
@@ -71,7 +73,7 @@ function folhaPresenca(t, ps) {
 function cargaConfirmada(p) {
   if (!p.carga_confirmada_em) return 'Ainda não confirmada pelo instrutor';
   const conversa = p.conversa_min ? ` Inclui conversa ${p.conversa_forma === 'VIDEO' ? 'por vídeo' : 'presencial'} de ${p.conversa_min} minutos, em ${diaHora(p.conversa_inicio)}.` : '';
-  return `${carga(p.minutos)}, confirmada por ${esc(p.carga_confirmada_por)} em ${diaHora(p.carga_confirmada_em)}.${conversa}`;
+  return `${carga(p.minutos)}, confirmada por ${esc(p.carga_confirmada_por)} em ${diaHora(p.carga_confirmada_em)}.${p.local ? ` Treinamento presencial em ${esc(p.local)}.` : ''}${conversa}`;
 }
 
 function folhaProva(p) {
@@ -84,8 +86,8 @@ function folhaProva(p) {
     <h1>${esc(p.codigo)}, ${esc(p.titulo)}</h1>
     <table><tbody>
       <tr><td><b>Participante</b></td><td>${esc(p.nome)}</td><td><b>Função</b></td><td>${esc(p.funcao)}</td></tr>
-      <tr><td><b>Empresa</b></td><td>${esc(p.empresa)}</td><td><b>Contrato</b></td><td>${esc(p.contrato)}</td></tr>
-      <tr><td><b>Versão do padrão</b></td><td>${esc(p.versao)}</td><td><b>Modalidade</b></td><td>${p.modalidade === 'EAD' ? 'EAD' : 'Presencial'}</td></tr>
+      <tr><td><b>Empresa</b></td><td>${esc(p.empresa)}</td><td><b>Contrato</b></td><td>${esc(p.contrato || 'Não informado')}</td></tr>
+      <tr><td><b>Versão do padrão</b></td><td>${esc(p.versao)}</td><td><b>Modalidade</b></td><td>${modalidadeCurta(p)}</td></tr>
       <tr><td><b>Presença</b></td><td>${diaHora(p.presenca_em)}</td><td><b>Prova</b></td><td>${p.prova_fim ? `${diaHora(p.prova_inicio)} até ${hora(p.prova_fim)}` : ''}</td></tr>
       <tr><td><b>Resultado</b></td><td>${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${p.acertos} de ${p.total} (${num(p.nota)}%). Mínimo: ${p.nota_minima}%`}${p.situacao === 'ANULADO' ? `. Motivo: ${esc(p.anulado_motivo)}` : ''}</td>
         <td><b>Assinatura</b></td><td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td></tr>
