@@ -45,7 +45,7 @@ function telaCadastro() {
   tela.innerHTML = `<section class="capa"><div class="largura">
     <div>
       <h1>Treinamentos dos padrões Petrobras</h1>
-      <p>Faça aqui os treinamentos exigidos antes do embarque. A carga prevista é de 1 hora por padrão, mais a prova.</p>
+      <p>Faça aqui os treinamentos exigidos para o seu serviço. A carga prevista é de 1 hora por padrão, mais a prova.</p>
       <ol><li>Faça seu cadastro.</li><li>Registre a presença e assine.</li><li>Estude os módulos.</li><li>Responda a prova.</li><li>Complete 1 hora com o instrutor e baixe o certificado.</li></ol>
       <img src="${window.ARARA || 'arara.png'}" alt="">
     </div>
@@ -54,7 +54,7 @@ function telaCadastro() {
       <label>Nome completo<small>Como deve aparecer no certificado</small><input name="nome" autocomplete="name" required maxlength="120"></label>
       <label>Função<input name="funcao" autocomplete="organization-title" required maxlength="80"></label>
       <label>Empresa<input name="empresa" value="Pensalab" required maxlength="80"></label>
-      <label>Contrato<input name="contrato" value="4600690718" required maxlength="80"></label>
+      <label>Contrato (opcional)<input name="contrato" maxlength="80"></label>
       <label>Código de acesso<small>Informado pelo SMS da Pensalab</small><input name="acesso" autocapitalize="characters" autocomplete="off" required></label>
       <label class="marcar"><input type="checkbox" required><span>Sou a pessoa identificada acima. Sei que meu cadastro, minha assinatura e minhas respostas serão guardados pela Pensalab e enviados à Petrobras como evidência do treinamento.</span></label>
       <p class="erro" role="alert"></p>
@@ -81,7 +81,7 @@ function telaLista() {
   const feitos = prontos.filter((p) => dados.participacoes.some((x) => x.codigo === p.codigo && x.situacao === 'APROVADO')).length;
   tela.innerHTML = `<div class="largura secao">
     <h1>Seus treinamentos</h1>
-    <p>${esc(c.nome)}, ${esc(c.funcao)}, ${esc(c.empresa)}. Contrato ${esc(c.contrato)}. <button class="leve pequeno" id="trocar">Não é você?</button></p>
+    <p>${esc(c.nome)}, ${esc(c.funcao)}, ${esc(c.empresa)}. ${c.contrato ? `Contrato ${esc(c.contrato)}. ` : ''}<button class="leve pequeno" id="trocar">Não é você?</button></p>
     <p><b>${feitos} de ${prontos.length}</b> treinamentos disponíveis concluídos.</p>
     <ul class="lista">${prontos.map((p) => `<li><div><h3>${esc(p.titulo)}</h3>
       <p class="suave">${esc(p.codigo)}, versão ${esc(p.versao)}. ${p.ead ? 'Aceito a distância' : 'Turma presencial'}. ${carga(p.minutos)}, mais prova de ${p.questoes} questões.</p></div>
@@ -248,7 +248,7 @@ function telaResultado(d, r) {
   tela.innerHTML = `<div class="cabeca"><div class="largura"><h1>${ok ? 'Você foi aprovado' : 'Você não atingiu a nota mínima'}</h1><p>${esc(d.codigo)}, ${esc(d.titulo)}</p></div></div>
     <div class="largura secao"><p class="placar">${num(r.nota)}%</p><p>${r.acertos} de ${r.total} questões certas. O mínimo é ${r.nota_minima}%.</p>
     ${r.rever.length ? `<h2>Itens do padrão para rever</h2><ul>${r.rever.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
-    ${ok ? '' : '<p>Refaça o treinamento e a prova antes do embarque. Fale com o SMS para participar de nova turma.</p>'}
+    ${ok ? '' : '<p>Refaça o treinamento e a prova antes de iniciar o serviço. Fale com o SMS para participar de nova turma.</p>'}
     ${ok ? `<p>${ESPERA}</p>` : ''}
     <div class="acoes">${ok ? '' : `<a class="botao" href="#t-${esc(d.codigo)}">Voltar ao treinamento</a>`}<a class="botao ${ok ? '' : 'leve'}" href="#inicio">Outros treinamentos</a></div></div>`;
   window.scrollTo(0, 0);

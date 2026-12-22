@@ -33,7 +33,7 @@ function folhaCertificado(c) {
     <h1>Certificado de treinamento</h1>
     <p>Certificamos que</p>
     <p class="pessoa">${esc(c.nome)}</p>
-    <p>${esc(c.funcao)}, ${esc(c.empresa)}, contrato ${esc(c.contrato)}, participou do treinamento no padrão
+    <p>${esc(c.funcao)}, ${esc(c.empresa)}${c.contrato ? `, contrato ${esc(c.contrato)}` : ''}, participou do treinamento no padrão
       <b>${esc(c.codigo)}, ${esc(c.titulo)}</b>, versão ${esc(c.versao)}, na modalidade ${modalidade(c.modalidade)}, ${quando}${c.local ? `, em ${esc(c.local)}` : ''},
       e foi aprovado na prova com nota ${num(c.nota)}% (mínimo de ${c.nota_minima}%).</p>
     <p>Carga horária: <b>${carga(c.minutos)}</b></p>
@@ -84,7 +84,7 @@ function folhaProva(p) {
     <h1>${esc(p.codigo)}, ${esc(p.titulo)}</h1>
     <table><tbody>
       <tr><td><b>Participante</b></td><td>${esc(p.nome)}</td><td><b>Função</b></td><td>${esc(p.funcao)}</td></tr>
-      <tr><td><b>Empresa</b></td><td>${esc(p.empresa)}</td><td><b>Contrato</b></td><td>${esc(p.contrato)}</td></tr>
+      <tr><td><b>Empresa</b></td><td>${esc(p.empresa)}</td><td><b>Contrato</b></td><td>${esc(p.contrato || 'Não informado')}</td></tr>
       <tr><td><b>Versão do padrão</b></td><td>${esc(p.versao)}</td><td><b>Modalidade</b></td><td>${p.modalidade === 'EAD' ? 'EAD' : 'Presencial'}</td></tr>
       <tr><td><b>Presença</b></td><td>${diaHora(p.presenca_em)}</td><td><b>Prova</b></td><td>${p.prova_fim ? `${diaHora(p.prova_inicio)} até ${hora(p.prova_fim)}` : ''}</td></tr>
       <tr><td><b>Resultado</b></td><td>${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${p.acertos} de ${p.total} (${num(p.nota)}%). Mínimo: ${p.nota_minima}%`}${p.situacao === 'ANULADO' ? `. Motivo: ${esc(p.anulado_motivo)}` : ''}</td>
