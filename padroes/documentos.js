@@ -7,7 +7,7 @@ const diaHora = (v) => (v ? `${dia(v)} às ${hora(v)}` : '');
 const num = (v) => (v == null ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
 const carga = (min) => (min % 60 ? `${min} minutos` : `${min / 60} hora${min > 60 ? 's' : ''}`);
 // Tempo entre a presença e a prova, só para o painel. A evidência traz os horários
-// reais e o certificado traz a carga horária do curso.
+// reais e a confirmação da carga feita pelo instrutor.
 const minutosFeitos = (p) => Math.floor((p.tempo_seg || 0) / 60);
 const cumpriuCarga = (p) => minutosFeitos(p) >= p.minutos;
 const tempoFeito = (p) => { const m = minutosFeitos(p); return m < 1 ? 'menos de 1 minuto' : `${m} minuto${m === 1 ? '' : 's'}`; };
@@ -28,7 +28,7 @@ function folhaCertificado(c) {
     <p>${esc(c.funcao)}, ${esc(c.empresa)}, contrato ${esc(c.contrato)}, participou do treinamento no padrão
       <b>${esc(c.codigo)}, ${esc(c.titulo)}</b>, versão ${esc(c.versao)}, na modalidade ${modalidade(c.modalidade)}, ${quando}${c.local ? `, em ${esc(c.local)}` : ''},
       e foi aprovado na prova com nota ${num(c.nota)}% (mínimo de ${c.nota_minima}%).</p>
-    <p>Carga horária do curso: <b>${carga(c.minutos)}</b></p>
+    <p>Carga horária: <b>${carga(c.minutos)}</b></p>
     <p class="programa"><b>Conteúdo:</b> ${esc(c.conteudo_programatico)}</p>
     <div class="assinar">
       ${c.instrutor ? `<div>${esc(c.instrutor)}<br>${esc(c.instrutor_qualificacao)}<br>Instrutor</div>` : ''}
@@ -61,6 +61,12 @@ function folhaPresenca(t, ps) {
   </section>`;
 }
 
+function cargaConfirmada(p) {
+  if (!p.carga_confirmada_em) return 'Ainda não confirmada pelo instrutor';
+  const conversa = p.conversa_min ? ` Inclui conversa ${p.conversa_forma === 'VIDEO' ? 'por vídeo' : 'presencial'} de ${p.conversa_min} minutos, em ${diaHora(p.conversa_inicio)}.` : '';
+  return `${carga(p.minutos)}, confirmada por ${esc(p.carga_confirmada_por)} em ${diaHora(p.carga_confirmada_em)}.${conversa}`;
+}
+
 function folhaProva(p) {
   const letra = (i) => 'abcdefgh'[i];
   const provas = p.respostas ? p.respostas.map((q) => `<div class="questao"><p><b>${q.ordem}. ${esc(q.enunciado)}</b></p><ul>
@@ -76,6 +82,7 @@ function folhaProva(p) {
       <tr><td><b>Presença</b></td><td>${diaHora(p.presenca_em)}</td><td><b>Prova</b></td><td>${p.prova_fim ? `${diaHora(p.prova_inicio)} até ${hora(p.prova_fim)}` : ''}</td></tr>
       <tr><td><b>Resultado</b></td><td>${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${p.acertos} de ${p.total} (${num(p.nota)}%). Mínimo: ${p.nota_minima}%`}${p.situacao === 'ANULADO' ? `. Motivo: ${esc(p.anulado_motivo)}` : ''}</td>
         <td><b>Assinatura</b></td><td><img class="rubrica" src="${imagem(p.assinatura)}" alt="Assinatura"></td></tr>
+      <tr><td><b>Carga horária</b></td><td colspan="3">${cargaConfirmada(p)}</td></tr>
       ${p.certificado ? `<tr><td><b>Certificado</b></td><td colspan="3">${esc(codigoCert(p.certificado.certificado))}</td></tr>` : ''}
     </tbody></table>
     <h2>Respostas</h2>${provas}

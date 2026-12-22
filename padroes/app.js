@@ -46,7 +46,7 @@ function telaCadastro() {
     <div>
       <h1>Treinamentos dos padrões Petrobras</h1>
       <p>Faça aqui os treinamentos exigidos antes do embarque. A carga prevista é de 1 hora por padrão, mais a prova.</p>
-      <ol><li>Faça seu cadastro.</li><li>Registre a presença e assine.</li><li>Estude os módulos.</li><li>Responda a prova.</li><li>Baixe o certificado.</li></ol>
+      <ol><li>Faça seu cadastro.</li><li>Registre a presença e assine.</li><li>Estude os módulos.</li><li>Responda a prova.</li><li>Complete 1 hora com o instrutor e baixe o certificado.</li></ol>
       <img src="${window.ARARA || 'arara.png'}" alt="">
     </div>
     <form class="ficha" id="cadastro">
@@ -188,9 +188,10 @@ function blocoAndamento(s, d, p) {
   $('#fazer-prova').onclick = (ev) => executar(ev.target, () => telaProva(d, p));
 }
 
+const ESPERA = 'O certificado sai quando o instrutor confirmar que você completou 1 hora, somando o estudo aqui e a conversa sobre o padrão.';
 function blocoAprovado(s, p) {
   s.innerHTML = `<div class="caixa"><h2>Treinamento concluído</h2><p>Você acertou ${p.acertos} de ${p.total} (${num(p.nota)}%) em ${diaHora(p.prova_fim)}.</p>
-    <a class="botao" href="#c-${esc(p.id)}">Ver certificado</a></div>`;
+    ${p.certificado ? `<a class="botao" href="#c-${esc(p.id)}">Ver certificado</a>` : `<p>${ESPERA}</p>`}</div>`;
 }
 
 function blocoModulos(onde, d, modulos) {
@@ -248,7 +249,8 @@ function telaResultado(d, r) {
     <div class="largura secao"><p class="placar">${num(r.nota)}%</p><p>${r.acertos} de ${r.total} questões certas. O mínimo é ${r.nota_minima}%.</p>
     ${r.rever.length ? `<h2>Itens do padrão para rever</h2><ul>${r.rever.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
     ${ok ? '' : '<p>Refaça o treinamento e a prova antes do embarque. Fale com o SMS para participar de nova turma.</p>'}
-    <div class="acoes">${ok ? `<a class="botao" href="#c-${esc(r.id)}">Ver certificado</a>` : `<a class="botao" href="#t-${esc(d.codigo)}">Voltar ao treinamento</a>`}<a class="botao leve" href="#inicio">Outros treinamentos</a></div></div>`;
+    ${ok ? `<p>${ESPERA}</p>` : ''}
+    <div class="acoes">${ok ? '' : `<a class="botao" href="#t-${esc(d.codigo)}">Voltar ao treinamento</a>`}<a class="botao ${ok ? '' : 'leve'}" href="#inicio">Outros treinamentos</a></div></div>`;
   window.scrollTo(0, 0);
 }
 

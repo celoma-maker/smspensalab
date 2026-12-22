@@ -7,12 +7,13 @@ const semAcento = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, 
 async function telaPainel() {
   if (!API.sessao) return telaEntrada();
   painel = await API.rpcGestor('tp_painel');
-  const abas = { situacao: 'Quem fez e quem falta', turmas: 'Turmas', registros: 'Evidências', ajustes: 'Equipe e acesso' };
+  const pend = painel.participacoes.filter(semCarga).length;
+  const abas = { situacao: 'Quem fez e quem falta', turmas: 'Turmas', carga: `Confirmar 1 hora${pend ? ` (${pend})` : ''}`, registros: 'Evidências', ajustes: 'Equipe e acesso' };
   tela.innerHTML = `<div class="largura secao"><h1>Painel do SMS</h1>
     <div class="abas" role="tablist">${Object.entries(abas).map(([k, v]) => `<button role="tab" data-aba="${k}" aria-selected="${k === aba}">${v}</button>`).join('')}</div>
     ${painel.codigo_acesso_definido ? '' : '<p class="nota">Defina o código de acesso em "Equipe e acesso" para liberar os cadastros.</p>'}<div id="aba"></div></div>`;
   tela.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; rota(); }; });
-  ({ situacao: abaSituacao, turmas: abaTurmas, registros: abaRegistros, ajustes: abaAjustes })[aba]($('#aba'));
+  ({ situacao: abaSituacao, turmas: abaTurmas, carga: abaCarga, registros: abaRegistros, ajustes: abaAjustes })[aba]($('#aba'));
 }
 
 function telaEntrada() {
@@ -41,19 +42,17 @@ function melhorRegistro(chave, codigo) {
     .sort((a, b) => peso[b.situacao] - peso[a.situacao])[0];
 }
 
-// Quem já começou a prova com menos tempo do que a carga prevista.
-const abaixoDaCarga = (r) => r && r.prova_inicio && !cumpriuCarga(r);
+const semCarga = (r) => r?.situacao === 'APROVADO' && !r.certificado;
 
 function abaSituacao(o) {
   const cols = painel.padroes.filter((p) => p.publicado);
   const linhas = pessoas();
-  const faltam = linhas.filter((l) => cols.some((c) => melhorRegistro(l.chave, c.codigo)?.situacao !== 'APROVADO')).length;
+  const faltam = linhas.filter((l) => cols.some((c) => !melhorRegistro(l.chave, c.codigo)?.certificado)).length;
   o.innerHTML = `<h2>${faltam ? `${faltam} de ${linhas.length} pessoas ainda têm treinamento pendente` : 'Todos concluíram os treinamentos disponíveis'}</h2>
     <div class="rolagem"><table class="matriz"><thead><tr><th>Nome</th>${cols.map((c) => `<th>${esc(c.codigo)}<br>${esc(c.titulo)}</th>`).join('')}</tr></thead><tbody>
     ${linhas.map((l) => `<tr><td><b>${esc(l.nome)}</b><br><span class="suave">${esc(l.funcao)}${l.cadastrada ? '' : ', sem cadastro'}${l.prevista ? '' : ', fora da lista da equipe'}</span></td>
-      ${cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return `<td>${r ? `${selo(r)}<br><span class="suave">${dia(r.prova_fim || r.presenca_em)}${abaixoDaCarga(r) ? `<br>${tempoFeito(r)} entre presença e prova` : ''}</span>` : '<span class="selo">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
+      ${cols.map((c) => { const r = melhorRegistro(l.chave, c.codigo); return `<td>${r ? `${selo(r)}<br><span class="suave">${dia(r.prova_fim || r.presenca_em)}${semCarga(r) ? '<br>Falta confirmar 1 hora' : ''}</span>` : '<span class="selo">Falta</span>'}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><div class="acoes" style="margin-top:20px"><button class="leve" id="csv">Baixar planilha (CSV)</button></div>
-    ${painel.participacoes.some((p) => p.situacao === 'APROVADO' && abaixoDaCarga(p)) ? '<p class="nota">Há aprovados com menos tempo do que a carga prevista. O Anexo de SMS pede no mínimo 1 hora por padrão, e a Petrobras pode recusar essas evidências.</p>' : ''}
     <p class="suave" style="margin-top:12px">Se o nome cadastrado for diferente do nome da lista, a pessoa aparece duas vezes. Corrija a lista em "Equipe e acesso".</p>`;
   $('#csv').onclick = () => {
     const cel = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
@@ -89,6 +88,35 @@ function abaTurmas(o) {
   });
   o.querySelectorAll('[data-evid]').forEach((b) => { b.onclick = () => executar(b, () => telaEvidencia({ p_turma: b.dataset.evid, p_participacao: null })); });
   o.querySelectorAll('[data-fim]').forEach((b) => { b.onclick = () => confirmar('Encerrar a entrada nesta turma?', 'Ninguém mais poderá registrar presença com este código. Quem já registrou continua e faz a prova normalmente.', 'Encerrar entrada', async () => { await API.rpcGestor('tp_encerrar_turma', { p_id: b.dataset.fim }); rota(); }); });
+}
+
+// O instrutor completa a hora com uma conversa e confirma; aí o certificado sai.
+function abaCarga(o) {
+  const pend = painel.participacoes.filter(semCarga);
+  if (!pend.length) { o.innerHTML = '<h2>Nenhuma confirmação pendente</h2><p>Quem for aprovado na prova aparece aqui para você confirmar a carga de 1 hora e liberar o certificado.</p>'; return; }
+  const codigos = [...new Set(pend.map((p) => p.codigo))];
+  o.innerHTML = `<form id="carga"><h2>Confirmar 1 hora de treinamento</h2><p>Complete a hora com uma conversa sobre o padrão e confirme aqui. O certificado sai na hora para quem você marcar.</p>
+    <label style="max-width:520px">Padrão<select name="codigo">${codigos.map((c) => `<option value="${esc(c)}">${esc(c)}, ${esc(painel.padroes.find((p) => p.codigo === c)?.titulo)}</option>`).join('')}</select></label>
+    <div id="gente"></div>
+    <div class="duplo"><label>Início da conversa<input type="datetime-local" name="inicio"></label><label>Duração da conversa, em minutos<small>Deixe 0 se todos já completaram 1 hora antes da prova</small><input type="number" name="minutos" min="0" max="480" value="0" required></label></div>
+    <label style="max-width:520px">Como foi a conversa<select name="forma"><option value="PRESENCIAL">Presencial</option><option value="VIDEO">Por vídeo</option></select></label>
+    <label class="marcar"><input type="checkbox" id="declaro" required><span>Confirmo que cada pessoa marcada participou e completou 1 hora de treinamento neste padrão.</span></label>
+    <p class="erro" role="alert"></p><button type="submit">Confirmar e liberar certificados</button></form>`;
+  const f = $('#carga');
+  const listar = () => {
+    const ps = pend.filter((p) => p.codigo === f.codigo.value);
+    const presencial = ps.some((p) => p.modalidade === 'PRESENCIAL');
+    f.forma.options[1].disabled = presencial;
+    if (presencial) f.forma.value = 'PRESENCIAL';
+    $('#gente').innerHTML = ps.map((p) => `<label class="alternativa"><input type="checkbox" name="pessoa" value="${esc(p.id)}"><span><b>${esc(p.nome)}</b><br>${dia(p.presenca_em)}: ${tempoFeito(p)} entre a presença e a prova${cumpriuCarga(p) ? '' : `. Faltam ${p.minutos - minutosFeitos(p)} minutos`}</span></label>`).join('');
+  };
+  f.codigo.onchange = listar; listar();
+  aoEnviar(f, async (v) => {
+    const min = +v.minutos;
+    await API.rpcGestor('tp_confirmar_carga', { p_ids: [...f.querySelectorAll('[name=pessoa]:checked')].map((x) => x.value), p_conversa_inicio: min && v.inicio ? new Date(v.inicio).toISOString() : null, p_conversa_min: min, p_forma: min ? v.forma : null });
+    avisar('Carga confirmada. Os certificados foram liberados.');
+    await rota();
+  });
 }
 
 function abaRegistros(o) {

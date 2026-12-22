@@ -102,6 +102,12 @@ create table treino.participacoes (
   nota numeric(5, 2),
   situacao text not null default 'EM_CURSO'
     check (situacao in ('EM_CURSO', 'APROVADO', 'REPROVADO', 'ANULADO')),
+  -- O instrutor confirma que a pessoa completou a carga; sem isso não há certificado.
+  carga_confirmada_em timestamptz,
+  carga_confirmada_por text,
+  conversa_inicio timestamptz,
+  conversa_min int,
+  conversa_forma text check (conversa_forma in ('PRESENCIAL', 'VIDEO')),
   anulado_em timestamptz,
   anulado_por uuid,
   anulado_motivo text,
@@ -354,9 +360,6 @@ begin
      set respostas = v_resp, total = v_total, acertos = v_acertos, nota = v_nota, prova_fim = now(),
          situacao = case when v_nota >= nota_minima then 'APROVADO' else 'REPROVADO' end
    where id = p.id returning * into p;
-  if p.situacao = 'APROVADO' then
-    insert into treino.certificados (codigo, participacao_id) values (treino.codigo_aleatorio(12), p.id);
-  end if;
   -- Devolve os itens a rever, sem dizer qual era a alternativa certa.
   return treino.participacao_json(p) || jsonb_build_object('rever', v_rever);
 end $$;
@@ -382,6 +385,7 @@ as $$
 declare p treino.participacoes := treino.minha_participacao(p_token, p_id);
 begin
   if p.situacao <> 'APROVADO' then raise exception 'O certificado só é gerado para quem foi aprovado.'; end if;
+  if p.carga_confirmada_em is null then raise exception 'O instrutor ainda não confirmou a carga horária deste treinamento.'; end if;
   return treino.certificado_json(p);
 end $$;
 
@@ -447,6 +451,58 @@ as $$
 begin
   perform treino.gestor();
   update treino.turmas set encerrada_em = now() where id = p_id and encerrada_em is null;
+end $$;
+
+-- O instrutor confirma que cada pessoa completou a carga, somando o tempo entre a
+-- presença e a prova com a conversa sobre o padrão. O que se sobrepõe conta uma vez.
+create function public.tp_confirmar_carga(
+  p_ids uuid[], p_conversa_inicio timestamptz, p_conversa_min int, p_forma text
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  u uuid := treino.gestor(); p treino.participacoes; v_id uuid;
+  v_min int := coalesce(p_conversa_min, 0); v_fim timestamptz; v_ini timestamptz; v_seg int;
+begin
+  if coalesce(cardinality(p_ids), 0) = 0 then raise exception 'Marque pelo menos uma pessoa.'; end if;
+  if v_min not between 0 and 480 then raise exception 'Confira a duração da conversa.'; end if;
+  if v_min > 0 then
+    if p_conversa_inicio is null or p_forma is null then raise exception 'Informe quando e como foi a conversa.'; end if;
+    v_fim := p_conversa_inicio + make_interval(mins => v_min);
+    if v_fim > now() then raise exception 'A conversa ainda não terminou. Confirme depois que ela acontecer.'; end if;
+  end if;
+  foreach v_id in array p_ids loop
+    select * into p from treino.participacoes where id = v_id for update;
+    if not found or p.situacao <> 'APROVADO' or p.carga_confirmada_em is not null then
+      raise exception 'Só dá para confirmar quem foi aprovado e ainda está pendente. Atualize a página.';
+    end if;
+    v_seg := treino.segundos_treino(p);
+    if v_min > 0 then
+      if p.modalidade = 'PRESENCIAL' and p_forma <> 'PRESENCIAL' then
+        raise exception '%: neste padrão a conversa precisa ser presencial.', p.nome;
+      end if;
+      if p_conversa_inicio < date_trunc('minute', p.presenca_em) then
+        raise exception '%: a conversa começou antes da presença registrada.', p.nome;
+      end if;
+      if exists (select 1 from treino.participacoes o where o.colaborador_id = p.colaborador_id and o.id <> p.id
+                   and o.situacao <> 'ANULADO' and o.conversa_inicio < v_fim
+                   and o.conversa_inicio + make_interval(mins => o.conversa_min) > p_conversa_inicio) then
+        raise exception '%: este horário já foi usado na conversa de outro padrão.', p.nome;
+      end if;
+      v_ini := p.prova_inicio - make_interval(secs => v_seg);
+      v_seg := v_seg + v_min * 60 - greatest(0, floor(extract(epoch from
+                 least(p.prova_inicio, v_fim) - greatest(v_ini, p_conversa_inicio))))::int;
+    end if;
+    if v_seg < p.minutos * 60 then
+      raise exception '%: faltam % minutos para completar a carga de % minutos.', p.nome, ceil((p.minutos * 60 - v_seg) / 60.0), p.minutos;
+    end if;
+    update treino.participacoes
+       set carga_confirmada_em = now(), carga_confirmada_por = (select nome from treino.gestores where user_id = u),
+           conversa_inicio = case when v_min > 0 then p_conversa_inicio end,
+           conversa_min = nullif(v_min, 0), conversa_forma = case when v_min > 0 then p_forma end
+     where id = p.id;
+    insert into treino.certificados (codigo, participacao_id) values (treino.codigo_aleatorio(12), p.id);
+  end loop;
 end $$;
 
 -- Evidência completa (presença, assinatura e prova corrigida) de uma turma ou de uma pessoa.
@@ -531,6 +587,7 @@ grant execute on function
   public.tp_painel(),
   public.tp_abrir_turma(text, text, text, text, text),
   public.tp_encerrar_turma(uuid),
+  public.tp_confirmar_carga(uuid[], timestamptz, int, text),
   public.tp_evidencia(uuid, uuid),
   public.tp_anular(uuid, text),
   public.tp_salvar_equipe(jsonb),
