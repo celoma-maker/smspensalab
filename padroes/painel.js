@@ -7,6 +7,7 @@ const semAcento = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, 
 async function telaPainel() {
   if (!API.sessao) return telaEntrada();
   painel = await API.rpcGestor('tp_painel');
+  painel.instrutor = await API.rpcGestor('tp_instrutor');
   const pend = painel.participacoes.filter(semCarga).length;
   const abas = { situacao: 'Quem fez e quem falta', turmas: 'Turmas', carga: `Confirmar 1 hora${pend ? ` (${pend})` : ''}`, registros: 'Evidências', ajustes: 'Equipe e acesso' };
   tela.innerHTML = `<div class="largura secao"><h1>Painel do SMS</h1>
@@ -72,7 +73,7 @@ function abaTurmas(o) {
   o.innerHTML = `<form class="caixa" id="turma"><h2>Abrir turma presencial</h2><p>Abra a turma na hora de começar. O sistema registra a data e a hora e gera o código para os participantes.</p>
     <div class="duplo"><div><label>Padrão<select name="codigo" required>${cols.map((c) => `<option value="${esc(c.codigo)}">${esc(c.codigo)}, ${esc(c.titulo)}</option>`).join('')}</select></label>
     <label>Local<input name="local" required maxlength="120"></label></div>
-    <div><label>Instrutor<input name="instrutor" value="Marcelo Alves" required maxlength="120"></label><label>Qualificação do instrutor<input name="qualificacao" value="Técnico em Segurança do Trabalho, SMS Pensalab" required maxlength="160"></label></div></div>
+    <div><label>Instrutor<input name="instrutor" value="${esc(painel.instrutor.nome)}" required maxlength="120"></label><label>Qualificação do instrutor<input name="qualificacao" value="${esc(painel.instrutor.qualificacao)}" placeholder="Cargo e registro profissional" required maxlength="160"></label></div></div>
     <label class="marcar"><input type="checkbox" name="confere" required><span id="versao"></span></label>
     <p class="erro" role="alert"></p><button type="submit">Abrir turma agora</button></form>
     <h2>Turmas</h2>${painel.turmas.length ? `<ul class="lista">${painel.turmas.map((t) => `<li><div><h3>${esc(t.codigo)}</h3><p>${diaHora(t.aberta_em)}, ${esc(t.local)}, com ${esc(t.instrutor)}. ${t.presentes} presente${t.presentes === 1 ? '' : 's'}.</p>
