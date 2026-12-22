@@ -17,6 +17,12 @@ const modalidade = (m) => (m === 'EAD' ? 'a distância (EAD)' : 'presencial');
 const SITUACAO = { EM_CURSO: 'Em andamento', APROVADO: 'Aprovado', REPROVADO: 'Reprovado', ANULADO: 'Anulado' };
 const enderecoValidar = () => `${location.origin}${location.pathname}#validar`;
 
+// Quando o instrutor é o próprio responsável pelo SMS, uma assinatura basta.
+function assinaturas(c) {
+  if (c.instrutor === c.responsavel) return [[c.instrutor, c.instrutor_qualificacao, 'Instrutor e responsável pelo SMS']];
+  return [[c.instrutor, c.instrutor_qualificacao, 'Instrutor'], [c.responsavel, c.responsavel_qualificacao, 'Responsável pelo SMS']];
+}
+
 function folhaCertificado(c) {
   const mesmoDia = dia(c.presenca_em) === dia(c.prova_fim);
   const quando = mesmoDia ? `em ${dia(c.prova_fim)}` : `de ${dia(c.presenca_em)} a ${dia(c.prova_fim)}`;
@@ -31,8 +37,7 @@ function folhaCertificado(c) {
     <p>Carga horária: <b>${carga(c.minutos)}</b></p>
     <p class="programa"><b>Conteúdo:</b> ${esc(c.conteudo_programatico)}</p>
     <div class="assinar">
-      ${c.instrutor ? `<div>${esc(c.instrutor)}<br>${esc(c.instrutor_qualificacao)}<br>Instrutor</div>` : ''}
-      <div>&nbsp;<br>&nbsp;<br>Responsável pelo SMS</div>
+      ${assinaturas(c).map(([nome, qualificacao, papel]) => `<div>${esc(nome)}<br>${esc(qualificacao)}<br>${papel}</div>`).join('')}
     </div>
     <p class="rodape">Emitido em ${diaHora(c.emitido_em)} a partir do registro de presença e da prova. Confira a validade em ${esc(enderecoValidar())}</p>
   </section>`;

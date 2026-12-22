@@ -10,7 +10,7 @@
 
 1. Aplicar as migrações no projeto Supabase.
 2. Gerar a carga com `node supabase/gerar-carga.js <pasta-do-conteudo> > carga.sql` e executar no banco.
-3. Autorizar cada gestor, que precisa existir em Authentication: `insert into treino.gestores (user_id, nome, qualificacao) select id, 'Nome', 'Cargo e registro' from auth.users where email = '...';`
+3. Autorizar cada gestor, que precisa existir em Authentication: `insert into treino.gestores (user_id, nome, qualificacao, responsavel_sms) select id, 'Nome', 'Cargo e registro', false from auth.users where email = '...';`
 4. No painel, em "Equipe e acesso", definir o código de acesso.
 5. Publicar o site (merge na `main`).
 
