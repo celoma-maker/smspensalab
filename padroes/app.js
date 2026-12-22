@@ -55,13 +55,12 @@ function telaCadastro() {
       <label>Função<input name="funcao" autocomplete="organization-title" required maxlength="80"></label>
       <label>Empresa<input name="empresa" value="Pensalab" required maxlength="80"></label>
       <label>Contrato (opcional)<input name="contrato" maxlength="80"></label>
-      <label>Código de acesso<small>Informado pelo SMS da Pensalab</small><input name="acesso" autocapitalize="characters" autocomplete="off" required></label>
       <label class="marcar"><input type="checkbox" required><span>Sou a pessoa identificada acima. Sei que meu cadastro, minha assinatura e minhas respostas serão guardados pela Pensalab e enviados à Petrobras como evidência do treinamento.</span></label>
       <p class="erro" role="alert"></p>
       <button type="submit">Fazer cadastro</button>
     </form></div></section>`;
   aoEnviar($('#cadastro'), async (f) => {
-    const r = await API.rpc('tp_cadastrar', { p_codigo_acesso: f.acesso, p_nome: f.nome, p_funcao: f.funcao, p_empresa: f.empresa, p_contrato: f.contrato });
+    const r = await API.rpc('tp_cadastrar', { p_nome: f.nome, p_funcao: f.funcao, p_empresa: f.empresa, p_contrato: f.contrato });
     guarda.gravar(CHAVE, r.token);
     await rota();
   });
