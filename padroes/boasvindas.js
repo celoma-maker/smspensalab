@@ -1,4 +1,5 @@
-// Pop-up de boas-vindas: uma plataforma que acende conforme a pessoa toca nos pontos.
+// Boas-vindas em tela cheia: a plataforma acende, amanhece e o helicóptero pousa.
+// Depois, cinco pontos mostram frases de segurança.
 // Só apresentação. Nada daqui é gravado no banco nem conta como treinamento.
 let boasVindasVistas = false; // só na memória: volta a abrir quando a página é aberta ou atualizada
 const PONTOS = [
@@ -16,7 +17,7 @@ function cenaPlataforma() {
   const caixa = (x, y, w, h, dia, noite, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${c(dia, noite)} ${extra}/>`;
   const luz = (x, y, r = 26) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#bv-brilho)"/><circle cx="${x}" cy="${y}" r="2.6" fill="#fff6d8"/>`;
   const pessoa = (x, y) => `<g transform="translate(${x} ${y})"><path d="M-3.6 0v-9h7.2v9h-2.7v-5h-1.8v5z" fill="#f26a12"/><circle cy="-11.6" r="2.7" fill="#c98d63"/><path d="M-3.8-12a3.8 3.8 0 0 1 7.6 0z" fill="#fff"/></g>`;
-  const estrelas = [[40, 50], [92, 96], [130, 34], [210, 60], [246, 24], [352, 44], [396, 82], [452, 30], [508, 74], [536, 130], [26, 160], [66, 232], [350, 116], [500, 168], [226, 118]];
+  const estrelas = [...Array.from({ length: 70 }, (_, i) => [((i * 397) % 1500) - 850, ((i * 211) % 900) - 620]), [40, 50], [92, 96], [130, 34], [210, 60], [246, 24], [352, 44], [396, 82], [452, 30], [508, 74], [536, 130], [26, 160], [66, 232], [350, 116], [500, 168], [226, 118]];
 
   // torre de perfuração treliçada
   const meia = (y) => 9 + (y - 62) * 0.155;
@@ -26,20 +27,20 @@ function cenaPlataforma() {
     trelica += `M${290 - a} ${y}L${290 + b} ${n}M${290 + a} ${y}L${290 - b} ${n}M${290 - b} ${n}H${290 + b}`;
   }
   const janelas = [0, 1, 2].flatMap((i) => [0, 1, 2, 3, 4].map((j) => `<rect x="${125 + j * 18}" y="${181 + i * 22}" width="10" height="9" rx="1"/>`)).join('');
-  const onda = (y, a) => `M-80 ${y}${Array.from({ length: 9 }, () => `q20 ${-a} 40 0t40 0`).join('')}V570H-80z`;
+  const onda = (y, a) => `M-1100 ${y}${Array.from({ length: 28 }, () => `q20 ${-a} 40 0t40 0`).join('')}V1300H-1100z`;
 
-  return `<svg viewBox="18 0 560 560" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Plataforma de petróleo no mar, com cinco pontos para tocar">
+  return `<svg preserveAspectRatio="xMidYMid slice" role="group" aria-label="Plataforma de petróleo no mar, com cinco pontos para tocar">
   <defs>
-    <linearGradient id="bv-ceu" x2="0" y2="1"><stop offset="0" stop-color="#071b3a" data-parada="#071b3a,#3f8fdc"/><stop offset=".72" stop-color="#28507f" data-parada="#28507f,#ffd3a0"/></linearGradient>
+    <linearGradient id="bv-ceu" x2="0" y2="1"><stop offset="0" stop-color="#071b3a" data-parada="#071b3a,#0f4a94"/><stop offset=".62" stop-color="#1b3f6c" data-parada="#1b3f6c,#5c9fd9"/><stop offset="1" stop-color="#2f5a8a" data-parada="#2f5a8a,#ffd0a0"/></linearGradient>
     <linearGradient id="bv-mar" x2="0" y2="1"><stop offset="0" stop-color="#163d66" data-parada="#163d66,#2c8fb8"/><stop offset="1" stop-color="#06203f" data-parada="#06203f,#0b4a78"/></linearGradient>
     <radialGradient id="bv-brilho"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset=".3" stop-color="#ffc65a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb03a" stop-opacity="0"/></radialGradient>
     <linearGradient id="bv-chama" x2="0" y2="1"><stop offset="0" stop-color="#ffd75e"/><stop offset="1" stop-color="#ff6a13"/></linearGradient>
   </defs>
-  <rect width="600" height="560" fill="url(#bv-ceu)"/>
+  <rect class="bv-ceu" x="-1100" width="2300" fill="url(#bv-ceu)"/>
   <g class="bv-longe">
     <g class="bv-estrelas" fill="#fff">${estrelas.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${1 + (i % 3) * 0.45}"/>`).join('')}</g>
-    <g class="bv-sol"><circle cx="70" cy="392" r="92" fill="url(#bv-brilho)"/><circle cx="70" cy="392" r="34" fill="#fff0c4"/></g>
-    <g ${c('#ffffff', '#33588a')} class="bv-nuvens"><path d="M-10 120q8-22 32-18q14-24 42-12q26-8 32 16q22 0 24 14z"/><path d="M420 250q10-16 30-12q16-18 38-6q24-2 28 18z" opacity=".75"/></g>
+    <g class="bv-sol"><circle cx="96" cy="392" r="92" fill="url(#bv-brilho)"/><circle cx="96" cy="392" r="34" fill="#fff0c4"/></g>
+    <g ${c('#ffffff', '#33588a')} class="bv-nuvens"><path d="M-10 120q8-22 32-18q14-24 42-12q26-8 32 16q22 0 24 14z"/><path d="M420 250q10-16 30-12q16-18 38-6q24-2 28 18z" opacity=".75"/><path d="M-420 300q10-26 40-20q18-30 54-14q32-10 40 20q28 0 30 14z" opacity=".7"/><path d="M-760 210q10-26 40-20q18-30 54-14q32-10 40 20q28 0 30 14z" opacity=".5"/></g>
     <path d="M20 404l6-16h74l12-6 4 22zM34 388v-14h16v14zM62 388v-9h22v9z" ${c('#5b7f9f', '#0f2c4e')}/>
   </g>
   <path d="${onda(406, 4)}" fill="url(#bv-mar)" class="bv-onda lenta"/>
@@ -94,22 +95,36 @@ function cenaPlataforma() {
   </svg>`;
 }
 
-function abrirBoasVindas(nome) {
+// Enquadra a cena: em tela larga a plataforma fica à direita do texto; em pé, abaixo dele.
+function enquadrar(svg) {
+  const a = innerWidth / innerHeight;
+  let x, y, w, h;
+  if (a > 1.15) { h = 600; w = h * a; x = Math.max(320 - w * 0.69, 596 - w); y = 6; }
+  else { w = Math.max(540, 1000 * a); h = w / a; x = 322 - w / 2; y = 640 - h; }
+  svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+  const ceu = $('.bv-ceu', svg);
+  ceu.setAttribute('y', y);
+  ceu.setAttribute('height', 420 - y);
+}
+
+function abrirBoasVindas() {
   const d = $('#boasvindas');
   if (d.open) return;
   boasVindasVistas = true;
   d.className = '';
-  const primeiro = (nome || '').trim().split(/\s+/)[0];
   d.innerHTML = `<div class="bv-cena">${cenaPlataforma()}</div>
     <div class="bv-texto">
       <img src="logo.png" alt="Pensalab">
-      <h2 id="bv-titulo">Boas-vindas a bordo${primeiro ? `, ${esc(primeiro)}` : ''}</h2>
-      <p>Aqui você faz os treinamentos dos padrões Petrobras. Desejamos um ótimo treinamento.</p>
-      <div class="bv-fala" aria-live="polite"><b>Acenda a plataforma</b><span>Toque nos cinco pontos laranja.</span></div>
-      <div class="bv-conta" aria-hidden="true">${PONTOS.map(() => '<i></i>').join('')}</div>
-      <button type="button" class="bv-ir" autofocus>${primeiro ? 'Ver meus treinamentos' : 'Começar'}</button>
+      <h2 id="bv-titulo">Olá! Que bom ter você a bordo.</h2>
+      <p class="bv-fala" aria-live="polite">Sua segurança começa pelo conhecimento. Faça seus treinamentos e embarque preparado.</p>
+      <p class="bv-assina"><b>Marcelo Alves</b>SMS Pensalab</p>
     </div>
+    <button type="button" class="bv-ir" autofocus>Começar</button>
     <button type="button" class="bv-fechar" aria-label="Fechar"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>`;
+  const svg = $('.bv-cena svg', d);
+  const ajustar = () => enquadrar(svg);
+  ajustar();
+  window.addEventListener('resize', ajustar);
 
   const misturar = (par, p) => {
     const [a, b] = par.split(',').map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
@@ -123,17 +138,25 @@ function abrirBoasVindas(nome) {
   };
   pintar(0);
 
-  const acesos = new Set();
+  // A sequência roda sozinha; com animações reduzidas no aparelho, a cena já abre pronta.
+  const ordem = ['casa', 'torre', 'eletrica', 'carga', 'heli'];
+  const acender = (i) => {
+    $(`[data-luz="${ordem[i]}"]`, d).classList.add('acesa');
+    d.classList.add(`toque-${ordem[i]}`);
+    pintar((i + 1) / ordem.length);
+    if (i === ordem.length - 1) d.classList.add('pronta');
+  };
+  const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esperas = ordem.map((_, i) => (parado ? acender(i) : setTimeout(acender, 700 + i * 850, i)));
+
   const tocar = (g) => {
     const p = PONTOS.find((x) => x.id === g.dataset.ponto);
-    acesos.add(p.id);
-    g.setAttribute('aria-pressed', 'true');
-    d.classList.add(`toque-${p.id}`);
-    $(`[data-luz="${p.id}"]`, d).classList.add('acesa');
-    d.querySelectorAll('.bv-conta i').forEach((e, i) => e.classList.toggle('acesa', i < acesos.size));
-    pintar(acesos.size / PONTOS.length);
-    const fim = acesos.size === PONTOS.length;
-    $('.bv-fala', d).innerHTML = `<b>${p.t}</b><span>${p.f}${fim ? ' <strong>Plataforma acesa. Bom treinamento!</strong>' : ''}</span>`;
+    d.querySelectorAll('.bv-ponto').forEach((e) => e.setAttribute('aria-pressed', String(e === g)));
+    $('.bv-fala', d).innerHTML = `<b>${p.t}</b> ${p.f}`;
+    if (p.id === 'heli' && !parado) { // decola e pousa de novo
+      d.classList.remove('toque-heli');
+      esperas.push(setTimeout(() => d.classList.add('toque-heli'), 1500));
+    }
   };
   d.querySelectorAll('.bv-ponto').forEach((g) => {
     g.onclick = () => tocar(g);
@@ -142,11 +165,12 @@ function abrirBoasVindas(nome) {
 
   // A cena acompanha o mouse; no toque ela fica parada.
   d.onpointermove = (ev) => {
-    if (ev.pointerType !== 'mouse') return;
-    d.style.setProperty('--mx', (ev.clientX / innerWidth - 0.5).toFixed(3));
+    if (ev.pointerType === 'mouse') d.style.setProperty('--mx', (ev.clientX / innerWidth - 0.5).toFixed(3));
   };
   $('.bv-ir', d).onclick = $('.bv-fechar', d).onclick = () => d.close();
   d.onclose = () => {
+    esperas.forEach(clearTimeout);
+    window.removeEventListener('resize', ajustar);
     if (d.open) return; // reaberto antes deste aviso chegar
     d.innerHTML = '';
     d.className = '';
@@ -157,5 +181,5 @@ function abrirBoasVindas(nome) {
 
 // Abre sozinho a cada abertura da página; o endereço #boas-vindas abre sempre.
 function talvezBoasVindas(h) {
-  if (h === 'boas-vindas' || (h === 'inicio' && !boasVindasVistas)) abrirBoasVindas(dados?.colaborador?.nome);
+  if (h === 'boas-vindas' || (h === 'inicio' && !boasVindasVistas)) abrirBoasVindas();
 }

@@ -141,11 +141,13 @@ async function telaTreinamento(codigo) {
 function blocoPresenca(s, d, anterior) {
   s.innerHTML = `${anterior?.situacao === 'REPROVADO' ? `<p class="nota">Você fez ${num(anterior.nota)}% na última prova e o mínimo é ${d.nota_minima}%. Refaça o treinamento, registrando nova presença.</p>` : ''}
     <form class="caixa" id="presenca"><h2>Registre sua presença</h2><div class="duplo"><div>
+      <p>Você está registrando a presença de <b>${esc(dados.colaborador.nome)}</b>, ${esc(dados.colaborador.funcao)}. <a href="#inicio">Não é você?</a></p>
       <p>Assine no quadro e registre a presença. A data e a hora ficam gravadas.</p>
       ${d.ead ? '' : '<p>Este treinamento é presencial. O instrutor confirma sua participação antes de liberar o certificado.</p>'}
       <p>A carga prevista é de ${carga(d.minutos)}, mais a prova.</p></div>
       <div><p style="margin-bottom:4px"><b>Assinatura</b></p><canvas class="quadro" id="quadro" aria-label="Quadro para assinar com o dedo ou o mouse"></canvas>
       <div class="acoes" style="margin-top:8px"><span class="suave">Assine com o dedo ou o mouse.</span><button type="button" class="leve pequeno" id="limpar">Limpar</button></div></div></div>
+      <label class="marcar"><input type="checkbox" required><span>Sou ${esc(dados.colaborador.nome)} e esta assinatura é minha.</span></label>
       <p class="erro" role="alert"></p><button type="submit">Registrar presença</button></form>`;
   const quadro = prepararQuadro($('#quadro'));
   $('#limpar').onclick = quadro.limpar;
