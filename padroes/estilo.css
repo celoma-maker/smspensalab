@@ -172,8 +172,8 @@ dialog::backdrop { background: rgb(6 26 51 / .65); }
 .folha .questao li { list-style: none; }
 .folha .questao ul { margin: 0; padding: 0 0 0 10pt; }
 .folha .marcada { font-weight: 700; }
-.folha .assinar { display: flex; justify-content: center; gap: 40pt; margin-top: 44pt; }
-.folha .assinar div { flex: 1; max-width: 50%; border-top: 1pt solid #10203a; padding-top: 4pt; text-align: center; font-size: 9.5pt; }
+.folha .assinar { display: flex; gap: 40pt; margin-top: 44pt; }
+.folha .assinar div { flex: 1; border-top: 1pt solid #10203a; padding-top: 4pt; text-align: center; font-size: 9.5pt; }
 .certificado { width: 277mm; height: 188mm; padding: 14mm 18mm 10mm; border: 1.6mm solid var(--navy); outline: .6mm solid var(--laranja); outline-offset: -3.4mm; display: flex; flex-direction: column; font-size: 12.5pt; }
 .certificado .alto { display: flex; justify-content: space-between; align-items: flex-start; }
 .certificado .alto img { height: 17mm; }

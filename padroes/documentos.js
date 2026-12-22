@@ -17,10 +17,12 @@ const modalidade = (m) => (m === 'EAD' ? 'a distância (EAD)' : 'presencial');
 const SITUACAO = { EM_CURSO: 'Em andamento', APROVADO: 'Aprovado', REPROVADO: 'Reprovado', ANULADO: 'Anulado' };
 const enderecoValidar = () => `${location.origin}${location.pathname}#validar`;
 
-// Quando o instrutor é o próprio responsável pelo SMS, uma assinatura basta.
+// Quem assina: instrutor, responsável pelo SMS (junto, se for a mesma pessoa) e colaborador.
 function assinaturas(c) {
-  if (c.instrutor === c.responsavel) return [[c.instrutor, c.instrutor_qualificacao, 'Instrutor e responsável pelo SMS']];
-  return [[c.instrutor, c.instrutor_qualificacao, 'Instrutor'], [c.responsavel, c.responsavel_qualificacao, 'Responsável pelo SMS']];
+  const equipe = c.instrutor === c.responsavel
+    ? [[c.instrutor, c.instrutor_qualificacao, 'Instrutor e responsável pelo SMS']]
+    : [[c.instrutor, c.instrutor_qualificacao, 'Instrutor'], [c.responsavel, c.responsavel_qualificacao, 'Responsável pelo SMS']];
+  return [...equipe, [c.nome, c.funcao, 'Colaborador']];
 }
 
 function folhaCertificado(c) {
