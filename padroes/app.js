@@ -73,17 +73,34 @@ function selo(p) {
   return `<span class="selo ${classe}">${SITUACAO[p.situacao]}${p.nota == null ? '' : `, ${num(p.nota)}%`}${p.situacao === 'APROVADO' && !p.certificado ? ', falta confirmar 1 hora' : ''}</span>`;
 }
 
+// O Manual de Segurança é a base dos demais padrões e abre a lista em destaque.
+const PRINCIPAL = 'PE-1PBR-00208';
+const detalhes = (p) => `${esc(p.codigo)}, versão ${esc(p.versao)}. ${p.ead ? 'Aceito a distância' : 'Presencial'}. ${carga(p.minutos)}, mais prova de ${p.questoes} questões.`;
+function cartaoPrincipal(p) {
+  const x = ultima(p.codigo);
+  const rotulo = !x ? 'Começar por aqui' : x.situacao === 'EM_CURSO' ? 'Continuar' : 'Abrir';
+  return `<section class="principal" aria-labelledby="principal-titulo"><div>
+      <p class="chamada">Treinamento principal</p>
+      <h2 id="principal-titulo">${esc(p.titulo)}</h2>
+      <p>O Manual de Segurança é a base de todos os outros padrões. Faça este primeiro.</p>
+      <p class="dados">${detalhes(p)}</p></div>
+    <div class="acoes">${selo(x)}<a class="botao" href="#t-${esc(p.codigo)}">${rotulo}</a></div></section>`;
+}
+
 function telaLista() {
   const c = dados.colaborador;
   const prontos = dados.padroes.filter((p) => p.publicado);
   const outros = dados.padroes.filter((p) => !p.publicado);
+  const principal = prontos.find((p) => p.codigo === PRINCIPAL);
+  const demais = prontos.filter((p) => p !== principal);
   const feitos = prontos.filter((p) => dados.participacoes.some((x) => x.codigo === p.codigo && x.certificado && x.situacao === 'APROVADO')).length;
   tela.innerHTML = `<div class="largura secao">
     <h1>Seus treinamentos</h1>
     <p>${esc(c.nome)}, ${esc(c.funcao)}, ${esc(c.empresa)}. ${c.contrato ? `Contrato ${esc(c.contrato)}. ` : ''}<button class="leve pequeno" id="trocar">Não é você?</button></p>
     <p><b>${feitos} de ${prontos.length}</b> treinamentos disponíveis concluídos.</p>
-    <ul class="lista">${prontos.map((p) => `<li><div><h3>${esc(p.titulo)}</h3>
-      <p class="suave">${esc(p.codigo)}, versão ${esc(p.versao)}. ${p.ead ? 'Aceito a distância' : 'Presencial'}. ${carga(p.minutos)}, mais prova de ${p.questoes} questões.</p></div>
+    ${principal ? `${cartaoPrincipal(principal)}<h2>Demais treinamentos</h2>` : ''}
+    <ul class="lista">${demais.map((p) => `<li><div><h3>${esc(p.titulo)}</h3>
+      <p class="suave">${detalhes(p)}</p></div>
       <div class="acoes">${selo(ultima(p.codigo))}<a class="botao" href="#t-${esc(p.codigo)}">Abrir</a></div></li>`).join('')}</ul>
     ${outros.length ? `<h2>Em preparação</h2><ul class="lista breve">${outros.map((p) => `<li><span>${esc(p.titulo)}</span><span class="suave">${esc(p.codigo)}</span></li>`).join('')}</ul>` : ''}
     <p><a href="#boas-vindas">Rever as boas-vindas</a></p>
